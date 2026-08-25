@@ -1,4 +1,5 @@
 import type {
+  AiCallListResponse,
   AiProcessStats,
   Article,
   ArticleListQuery,
@@ -103,6 +104,16 @@ export function getCollectorStatus(): Promise<CollectorStatus> {
   return api("/api/collector-status");
 }
 
+export function listAiCalls(
+  query: { status?: string; page?: number; pageSize?: number } = {}
+): Promise<AiCallListResponse> {
+  const q = new URLSearchParams();
+  q.set("page", String(query.page ?? 1));
+  q.set("pageSize", String(query.pageSize ?? 20));
+  if (query.status && query.status !== "all") q.set("status", query.status);
+  return api(`/api/ai-calls?${q}`);
+}
+
 export async function runCollectors(): Promise<CollectorRunAllResponse> {
   const res = await fetch("/api/admin/collectors/run", { method: "POST" });
   const data = (await parseJson(res)) as CollectorRunAllResponse & CollectorStatus;
@@ -166,4 +177,16 @@ export function retryQueueItem(id: string): Promise<Article> {
 
 export function skipQueueItem(id: string): Promise<Article> {
   return api(`/api/queue/${encodeURIComponent(id)}/skip`, { method: "POST" });
+}
+
+export function dismissQueueItem(id: string): Promise<Article> {
+  return api(`/api/queue/${encodeURIComponent(id)}/dismiss`, { method: "POST" });
+}
+
+export function dismissFailedQueue(): Promise<{ dismissed: number }> {
+  return api("/api/queue/dismiss-failed", { method: "POST" });
+}
+
+export function dismissSkippedQueue(): Promise<{ dismissed: number }> {
+  return api("/api/queue/dismiss-skipped", { method: "POST" });
 }

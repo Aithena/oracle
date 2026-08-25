@@ -1,22 +1,10 @@
 import type { AIProvider } from "./AIProvider";
-import type { AIDocumentInput, AIResult } from "./types";
+import { AiProviderCallError } from "./AiProviderCallError";
+import { buildAiMessages } from "./prompts";
+import type { AICallMeta, AIDocumentInput, AIResult } from "./types";
 import { parseAndValidateAiResult } from "./validateAiResult";
 import { withRetry } from "../utils/retry";
 import type { Logger } from "../utils/logger";
-
-const SYSTEM_PROMPT = `你是 ORACLE 全球信息分析器。面向中文读者。只输出严格 JSON（不要 Markdown）。
-
-所有面向用户的文字必须使用简体中文（title_zh、summary、key_points、keywords、entities.name）。
-即使原文是英文或其他语言，也要翻译/改写成通顺中文；不要照抄外文标题或主题代码。
-
-字段：
-title_zh（必填：一句简短中文标题，不超过40字，让普通人一看就懂）,
-summary（中文1-2句，客观陈述来源事实，不推测不预测）,
-key_points（3-5条中文短句，每条尽量少于40字）,
-keywords（5-10个中文关键词）,
-entities（[{name,type}]，name 尽量用中文常用译名；type 只能是 PERSON|ORGANIZATION|COMPANY|COUNTRY|LOCATION|PRODUCT|TECHNOLOGY|POLICY）,
-category（只能是 politics|economy|finance|technology|science|business|energy|military|geopolitics|society|health|environment|natural_disaster|other）,
-importance（0到1的数字，表示对世界状态潜在影响，不是媒体热度）。`;
 
 export interface RealAIProviderOptions {
   apiKey: string;
@@ -25,6 +13,37 @@ export interface RealAIProviderOptions {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
   logger?: Logger;
+}
+
+interface ChatCompletionResponse {
+  model?: string;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+  choices?: Array<{
+    finish_reason?: string;
+    message?: { content?: string };
+  }>;
+}
+
+function asTokenCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function callMeta(partial: Partial<AICallMeta> & { messages: AICallMeta["messages"] }): AICallMeta {
+  return {
+    model: partial.model ?? null,
+    messages: partial.messages,
+    responseText: partial.responseText ?? null,
+    promptTokens: partial.promptTokens ?? null,
+    completionTokens: partial.completionTokens ?? null,
+    totalTokens: partial.totalTokens ?? null,
+    durationMs: partial.durationMs ?? 0,
+    finishReason: partial.finishReason ?? null,
+    httpStatus: partial.httpStatus ?? null,
+  };
 }
 
 /**
@@ -52,66 +71,109 @@ export class RealAIProvider implements AIProvider {
     this.logger = options.logger;
   }
 
-  async summarize(document: AIDocumentInput): Promise<AIResult> {
-    const userPayload = {
-      title: document.title,
-      source: document.source,
-      sourceName: document.sourceName,
-      publishedAt: document.publishedAt,
-      language: document.language,
-      url: document.url,
-      content: document.content ?? "",
-    };
+  async summarize(document: AIDocumentInput): Promise<{ result: AIResult; call: AICallMeta }> {
+    const messages = buildAiMessages(document);
+    const startedMs = Date.now();
 
-    const content = await withRetry(
-      async () => {
-        const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${this.apiKey}`,
-          },
-          body: JSON.stringify({
-            model: this.model,
-            temperature: 0.2,
-            response_format: { type: "json_object" },
-            messages: [
-              { role: "system", content: SYSTEM_PROMPT },
-              {
-                role: "user",
-                content: `请分析以下信息并返回 JSON：\n${JSON.stringify(userPayload)}`,
-              },
-            ],
-          }),
-        });
-
-        if (!res.ok) {
-          const body = await res.text();
-          throw new Error(`AI API ${res.status}: ${body.slice(0, 200)}`);
-        }
-
-        const data = (await res.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-        };
-        const text = data.choices?.[0]?.message?.content;
-        if (!text) {
-          throw new Error("AI API returned empty content");
-        }
-        return text;
-      },
-      {
-        attempts: 3,
-        delaysMs: [1_000, 2_000, 3_000],
-        onRetry: (attempt, error, delayMs) => {
-          this.logger?.warn("ai.real.retry", {
-            attempt,
-            delayMs,
-            error: error instanceof Error ? error.message : String(error),
+    try {
+      const payload = await withRetry(
+        async () => {
+          const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              authorization: `Bearer ${this.apiKey}`,
+            },
+            body: JSON.stringify({
+              model: this.model,
+              temperature: 0.2,
+              response_format: { type: "json_object" },
+              messages,
+            }),
           });
-        },
-      }
-    );
 
-    return parseAndValidateAiResult(content);
+          if (!res.ok) {
+            const body = await res.text();
+            throw new AiProviderCallError(
+              `AI API ${res.status}: ${body.slice(0, 200)}`,
+              callMeta({
+                messages,
+                model: this.model,
+                responseText: body.slice(0, 8000),
+                durationMs: Date.now() - startedMs,
+                httpStatus: res.status,
+              })
+            );
+          }
+
+          const data = (await res.json()) as ChatCompletionResponse;
+          const text = data.choices?.[0]?.message?.content;
+          const usage = data.usage;
+          const meta = callMeta({
+            messages,
+            model: data.model ?? this.model,
+            responseText: text ?? null,
+            promptTokens: asTokenCount(usage?.prompt_tokens),
+            completionTokens: asTokenCount(usage?.completion_tokens),
+            totalTokens: asTokenCount(usage?.total_tokens),
+            durationMs: Date.now() - startedMs,
+            finishReason: data.choices?.[0]?.finish_reason ?? null,
+            httpStatus: res.status,
+          });
+
+          if (!text) {
+            throw new AiProviderCallError("AI API returned empty content", meta);
+          }
+          return { text, meta };
+        },
+        {
+          attempts: 3,
+          delaysMs: [1_000, 2_000, 3_000],
+          onRetry: (attempt, error, delayMs) => {
+            this.logger?.warn("ai.real.retry", {
+              attempt,
+              delayMs,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          },
+        }
+      );
+
+      const conversation: AICallMeta = {
+        ...payload.meta,
+        messages: [
+          ...messages,
+          { role: "assistant", content: payload.text },
+        ],
+        durationMs: Date.now() - startedMs,
+      };
+
+      try {
+        return {
+          result: parseAndValidateAiResult(payload.text),
+          call: conversation,
+        };
+      } catch (error) {
+        throw new AiProviderCallError(
+          error instanceof Error ? error.message : String(error),
+          conversation
+        );
+      }
+    } catch (error) {
+      if (error instanceof AiProviderCallError) {
+        throw new AiProviderCallError(error.message, {
+          ...error.call,
+          durationMs: Date.now() - startedMs,
+        });
+      }
+      throw new AiProviderCallError(
+        error instanceof Error ? error.message : String(error),
+        callMeta({
+          messages,
+          model: this.model,
+          durationMs: Date.now() - startedMs,
+        })
+      );
+    }
   }
 }

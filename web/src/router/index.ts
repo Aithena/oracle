@@ -35,6 +35,11 @@ export const router = createRouter({
           component: () => import("@/views/SourcesView.vue"),
         },
         {
+          path: "ai-calls",
+          name: "ai-calls",
+          component: () => import("@/views/AiCallsView.vue"),
+        },
+        {
           path: "history",
           name: "history",
           component: () => import("@/views/HistoryView.vue"),

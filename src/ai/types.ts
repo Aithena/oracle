@@ -57,3 +57,27 @@ export interface AIDocumentInput {
   sourceName?: string;
   content?: string;
 }
+
+export type ChatRole = "system" | "user" | "assistant";
+
+export interface ChatMessage {
+  role: ChatRole;
+  content: string;
+}
+
+export interface AICallMeta {
+  model: string | null;
+  messages: ChatMessage[];
+  responseText: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+  durationMs: number;
+  finishReason: string | null;
+  httpStatus: number | null;
+}
+
+export interface AISummarizeOutcome {
+  result: AIResult;
+  call: AICallMeta;
+}

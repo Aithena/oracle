@@ -17,6 +17,7 @@ const navItems = [
   { to: "/feed", name: "feed", label: "信息" },
   { to: "/queue", name: "queue", label: "队列" },
   { to: "/sources", name: "sources", label: "数据源" },
+  { to: "/ai-calls", name: "ai-calls", label: "AI调用记录" },
   { to: "/history", name: "history", label: "拉取历史" },
 ] as const;
 

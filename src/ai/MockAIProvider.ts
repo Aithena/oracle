@@ -1,5 +1,6 @@
 import type { AIProvider } from "./AIProvider";
-import type { AIDocumentInput, AIResult, Category } from "./types";
+import type { AICallMeta, AIDocumentInput, AIResult, Category } from "./types";
+import { buildAiMessages, estimateTokens } from "./prompts";
 import { parseAndValidateAiResult } from "./validateAiResult";
 
 function inferCategory(text: string): Category {
@@ -25,7 +26,8 @@ function inferCategory(text: string): Category {
 export class MockAIProvider implements AIProvider {
   readonly name = "mock";
 
-  async summarize(document: AIDocumentInput): Promise<AIResult> {
+  async summarize(document: AIDocumentInput): Promise<{ result: AIResult; call: AICallMeta }> {
+    const startedMs = Date.now();
     const haystack = `${document.title} ${document.content ?? ""} ${document.sourceName ?? ""}`;
     const category = inferCategory(haystack);
     const tokens = document.title
@@ -46,7 +48,7 @@ export class MockAIProvider implements AIProvider {
       keywords.push(`kw${keywords.length + 1}`);
     }
 
-    const result = {
+    const result = parseAndValidateAiResult({
       title_zh: `（模拟）${document.title.slice(0, 40)}`,
       summary: `（模拟）来源报道称：${document.title}。`,
       key_points: [
@@ -68,8 +70,34 @@ export class MockAIProvider implements AIProvider {
       category,
       importance:
         category === "other" || category === "society" ? 0.35 : 0.72,
-    };
+    });
 
-    return parseAndValidateAiResult(result);
+    const responseText = JSON.stringify(result);
+    const messages = [
+      ...buildAiMessages(document),
+      { role: "assistant" as const, content: responseText },
+    ];
+    const promptTokens = estimateTokens(
+      messages
+        .filter((m) => m.role !== "assistant")
+        .map((m) => m.content)
+        .join("\n")
+    );
+    const completionTokens = estimateTokens(responseText);
+
+    return {
+      result,
+      call: {
+        model: "mock",
+        messages,
+        responseText,
+        promptTokens,
+        completionTokens,
+        totalTokens: promptTokens + completionTokens,
+        durationMs: Math.max(1, Date.now() - startedMs),
+        finishReason: "stop",
+        httpStatus: 200,
+      },
+    };
   }
 }

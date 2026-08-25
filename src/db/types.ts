@@ -3,7 +3,8 @@ export type ArticleAiStatus =
   | "processing"
   | "completed"
   | "failed"
-  | "skipped";
+  | "skipped"
+  | "dismissed";
 
 export type AiPriority = -10 | 0 | 10;
 
@@ -42,6 +43,27 @@ export interface SourceStateRow {
   last_error: string | null;
   status: string;
   updated_at: string;
+}
+
+export interface AiCallRow {
+  id: string;
+  article_id: string | null;
+  article_title: string | null;
+  provider: string;
+  model: string | null;
+  status: string;
+  started_at: string;
+  finished_at: string;
+  duration_ms: number;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+  messages_json: string;
+  response_text: string | null;
+  error_message: string | null;
+  process_run_id: string | null;
+  http_status: number | null;
+  finish_reason: string | null;
 }
 
 export interface CollectorRunRow {

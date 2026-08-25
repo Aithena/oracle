@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import {
+  dismissFailedQueue,
+  dismissQueueItem,
+  dismissSkippedQueue,
   listQueue,
   processQueueBatch,
   requeueMissingZh,
@@ -101,6 +104,31 @@ function onPageChange(next: number): void {
   void router.push({ path: "/queue", query: buildQuery(status.value, next) });
 }
 
+async function onMoreAction(command: string | number | object): Promise<void> {
+  switch (command) {
+    case "retryFailed":
+      await retryFailed();
+      return;
+    case "retrySkippedHigh":
+      await retrySkippedHighItems();
+      return;
+    case "requeueZh":
+      await requeueZh();
+      return;
+    case "resetStuck":
+      await resetStuckItems();
+      return;
+    case "dismissFailed":
+      await dismissFailed();
+      return;
+    case "dismissSkipped":
+      await dismissSkipped();
+      return;
+    default:
+      return;
+  }
+}
+
 async function processBatch(): Promise<void> {
   busy.value = true;
   try {
@@ -166,6 +194,52 @@ async function skipItem(id: string): Promise<void> {
   await load();
 }
 
+async function dismissItem(id: string): Promise<void> {
+  await dismissQueueItem(id);
+  setFeedback("已移出队列");
+  await load();
+}
+
+async function dismissFailed(): Promise<void> {
+  const count = summary.value.failed;
+  if (count <= 0) {
+    setFeedback("失败库是空的");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将把 ${count} 条失败记录移出队列，文章仍保留在信息流中。`,
+      "清空失败库",
+      { type: "warning", confirmButtonText: "移出队列", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+  const result = await dismissFailedQueue();
+  await load();
+  setFeedback(`已移出 ${result.dismissed ?? 0} 条失败记录`);
+}
+
+async function dismissSkipped(): Promise<void> {
+  const count = summary.value.skipped;
+  if (count <= 0) {
+    setFeedback("没有已跳过的记录");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将把 ${count} 条已跳过记录移出队列，文章仍保留在信息流中。`,
+      "清空已跳过",
+      { type: "warning", confirmButtonText: "移出队列", cancelButtonText: "取消" }
+    );
+  } catch {
+    return;
+  }
+  const result = await dismissSkippedQueue();
+  await load();
+  setFeedback(`已移出 ${result.dismissed ?? 0} 条已跳过记录`);
+}
+
 function openItem(id: string): void {
   void router.push({ name: "article", params: { id } });
 }
@@ -212,7 +286,7 @@ onUnmounted(() => {
 
 <template>
   <h1 class="hero-line">AI 处理队列</h1>
-  <p class="lede">仅高价值信息会进入此队列做摘要；其余已入库但不占用 AI。失败满 3 次进入失败库，可手动重试。</p>
+  <p class="lede">仅高价值信息会进入此队列做摘要；其余已入库但不占用 AI。失败满 3 次进入失败库，可手动重试。跳过或失败不想再处理时，可以移出队列（文章仍保留）。</p>
 
   <div class="metrics">
     <div class="metric">
@@ -244,10 +318,22 @@ onUnmounted(() => {
         />
       </el-select>
       <el-button type="primary" :loading="busy" @click="processBatch">立即处理一批</el-button>
-      <el-button @click="retryFailed">失败库全部重试</el-button>
-      <el-button @click="retrySkippedHighItems">高优已跳过重新入队</el-button>
-      <el-button @click="resetStuckItems">重置卡住的处理中任务</el-button>
-      <el-button @click="requeueZh">缺中文标题的重新入队</el-button>
+      <el-dropdown trigger="click" @command="onMoreAction">
+        <el-button>
+          更多操作
+          <span class="more-caret">▾</span>
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="retryFailed">失败库全部重试</el-dropdown-item>
+            <el-dropdown-item command="retrySkippedHigh">高优已跳过重新入队</el-dropdown-item>
+            <el-dropdown-item command="requeueZh">缺中文标题的重新入队</el-dropdown-item>
+            <el-dropdown-item command="resetStuck" divided>重置卡住的处理中任务</el-dropdown-item>
+            <el-dropdown-item command="dismissFailed" divided>清空失败库</el-dropdown-item>
+            <el-dropdown-item command="dismissSkipped">清空已跳过</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <label class="auto-toggle">
         <el-switch v-model="autoOn" @change="onAutoChange" />
         自动消化（每 8 秒）
@@ -285,6 +371,7 @@ onUnmounted(() => {
             <el-button size="small" @click="setPriority(item.id, -10)">低优</el-button>
             <el-button size="small" @click="retryItem(item.id)">手动重试</el-button>
             <el-button size="small" @click="skipItem(item.id)">跳过</el-button>
+            <el-button size="small" type="danger" plain @click="dismissItem(item.id)">移除</el-button>
             <el-button size="small" type="primary" plain @click="openItem(item.id)">详情</el-button>
           </div>
         </div>
@@ -311,5 +398,11 @@ onUnmounted(() => {
   margin-top: 1rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--line);
+}
+
+.more-caret {
+  margin-left: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 </style>

@@ -290,6 +290,38 @@ export async function skipArticleAi(db: Database, id: string): Promise<boolean> 
   return result.changes > 0;
 }
 
+export async function dismissArticleAi(
+  db: Database,
+  id: string
+): Promise<boolean> {
+  const now = new Date().toISOString();
+  const result = await db.execute(
+    `UPDATE articles SET
+      ai_status = 'dismissed',
+      updated_at = ?
+     WHERE id = ? AND ai_status IN ('pending', 'processing', 'failed', 'skipped')`,
+    now,
+    id
+  );
+  return result.changes > 0;
+}
+
+export async function dismissQueueByStatus(
+  db: Database,
+  status: "failed" | "skipped"
+): Promise<number> {
+  const now = new Date().toISOString();
+  const result = await db.execute(
+    `UPDATE articles SET
+      ai_status = 'dismissed',
+      updated_at = ?
+     WHERE ai_status = ?`,
+    now,
+    status
+  );
+  return result.changes;
+}
+
 export async function resetStuckProcessing(
   db: Database,
   olderThanIso: string

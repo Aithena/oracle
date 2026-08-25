@@ -3,7 +3,8 @@ export type ArticleAiStatus =
   | "processing"
   | "completed"
   | "failed"
-  | "skipped";
+  | "skipped"
+  | "dismissed";
 
 export interface ArticleEntity {
   name: string;
@@ -179,4 +180,50 @@ export interface CollectorRunStats {
 export interface CollectorRunAllResponse {
   status: string;
   items: CollectorRunStats[];
+}
+
+export type ChatRole = "system" | "user" | "assistant";
+
+export interface ChatMessage {
+  role: ChatRole;
+  content: string;
+}
+
+export interface AiCall {
+  id: string;
+  articleId: string | null;
+  articleTitle: string | null;
+  provider: string;
+  model: string | null;
+  status: string;
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+  messages: ChatMessage[];
+  responseText: string | null;
+  errorMessage: string | null;
+  processRunId: string | null;
+  httpStatus: number | null;
+  finishReason: string | null;
+}
+
+export interface AiCallSummary {
+  total: number;
+  okCount: number;
+  errorCount: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+export interface AiCallListResponse {
+  page: number;
+  pageSize: number;
+  total: number;
+  status: string;
+  summary: AiCallSummary;
+  items: AiCall[];
 }

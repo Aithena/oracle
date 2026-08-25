@@ -12,7 +12,7 @@ export default defineConfig({
   plugins: [
     vue(),
     AutoImport({
-      resolvers: [ElementPlusResolver()],
+      resolvers: [ElementPlusResolver({ importStyle: "css" })],
       dts: fileURLToPath(new URL("./src/auto-imports.d.ts", import.meta.url)),
     }),
     Components({

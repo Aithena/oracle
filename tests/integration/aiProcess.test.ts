@@ -5,13 +5,14 @@ import { loadConfig, type EnvBindings } from "../../src/config";
 import { createLogger } from "../../src/utils/logger";
 import { runAiProcess } from "../../src/processors/ai/processAiQueue";
 import type { AIProvider } from "../../src/ai/AIProvider";
-import type { AIDocumentInput, AIResult } from "../../src/ai/types";
+import type { AIDocumentInput, AISummarizeOutcome } from "../../src/ai/types";
 import { MockAIProvider } from "../../src/ai/MockAIProvider";
 
 type Row = ArticleRow;
 
 class MemoryDatabase implements Database {
   articles: Row[] = [];
+  aiCalls: Array<Record<string, unknown>> = [];
 
   async query<T = unknown>(sql: string, ...params: unknown[]): Promise<T[]> {
     if (sql.includes("ai_status = 'pending'")) {
@@ -96,6 +97,17 @@ class MemoryDatabase implements Database {
       return { changes: 1 };
     }
 
+    if (sql.startsWith("INSERT INTO ai_calls")) {
+      this.aiCalls.push({
+        id: params[0],
+        articleId: params[1],
+        status: params[5],
+        totalTokens: params[11],
+        messagesJson: params[12],
+      });
+      return { changes: 1 };
+    }
+
     return { changes: 0 };
   }
 
@@ -155,6 +167,9 @@ describe("runAiProcess", () => {
     expect(stats.failed).toBe(0);
     expect(db.articles.every((a) => a.ai_status === "completed")).toBe(true);
     expect(db.articles[0]?.summary).toContain("模拟");
+    expect(db.aiCalls).toHaveLength(3);
+    expect(db.aiCalls[0]?.status).toBe("ok");
+    expect(String(db.aiCalls[0]?.messagesJson)).toContain("system");
   });
 
   it("requeues then fails after max attempts", async () => {
@@ -169,7 +184,7 @@ describe("runAiProcess", () => {
 
     const failing: AIProvider = {
       name: "fail",
-      async summarize(_doc: AIDocumentInput): Promise<AIResult> {
+      async summarize(_doc: AIDocumentInput): Promise<AISummarizeOutcome> {
         throw new Error("boom");
       },
     };
@@ -178,6 +193,7 @@ describe("runAiProcess", () => {
     expect(first.requeued).toBe(1);
     expect(db.articles[0]?.ai_status).toBe("pending");
     expect(db.articles[0]?.ai_attempts).toBe(1);
+    expect(db.aiCalls[0]?.status).toBe("error");
 
     await runAiProcess(db, config, logger, { provider: failing });
     expect(db.articles[0]?.ai_attempts).toBe(2);

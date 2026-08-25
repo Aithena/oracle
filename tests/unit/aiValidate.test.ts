@@ -54,7 +54,7 @@ describe("parseAndValidateAiResult", () => {
 describe("MockAIProvider", () => {
   it("returns schema-valid output", async () => {
     const provider = new MockAIProvider();
-    const result = await provider.summarize({
+    const { result, call } = await provider.summarize({
       id: "1",
       source: "gdelt_gkg",
       title: "NVIDIA announces AI investment",
@@ -66,5 +66,11 @@ describe("MockAIProvider", () => {
     expect(result.category).toBe("technology");
     expect(result.key_points.length).toBeGreaterThanOrEqual(3);
     expect(result.keywords.length).toBeGreaterThanOrEqual(5);
+    expect(call.messages.map((m) => m.role)).toEqual([
+      "system",
+      "user",
+      "assistant",
+    ]);
+    expect(call.totalTokens).toBeGreaterThan(0);
   });
 });

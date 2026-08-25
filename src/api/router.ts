@@ -13,6 +13,8 @@ import {
   requeueMissingChineseTitles,
   setArticleAiPriority,
   skipArticleAi,
+  dismissArticleAi,
+  dismissQueueByStatus,
   toArticleApiView,
 } from "../db/articles";
 import {
@@ -26,6 +28,12 @@ import {
   listCollectorRuns,
   toCollectorRunView,
 } from "../db/collectorRuns";
+import {
+  countAiCalls,
+  listAiCalls,
+  summarizeAiCalls,
+  toAiCallView,
+} from "../db/aiCalls";
 import type { AppConfig } from "../config";
 import type { Logger } from "../utils/logger";
 import { runAllGdeltCollectors, runCollector } from "../collectors/runCollector";
@@ -235,6 +243,16 @@ export async function handleApiRequest(
     return json({ requeued: changed });
   }
 
+  if (method === "POST" && path === "/api/queue/dismiss-failed") {
+    const dismissed = await dismissQueueByStatus(db, "failed");
+    return json({ dismissed });
+  }
+
+  if (method === "POST" && path === "/api/queue/dismiss-skipped") {
+    const dismissed = await dismissQueueByStatus(db, "skipped");
+    return json({ dismissed });
+  }
+
   if (path.startsWith("/api/queue/") && path !== "/api/queue/process") {
     const rest = path.slice("/api/queue/".length);
     const [id, action] = rest.split("/");
@@ -265,6 +283,13 @@ export async function handleApiRequest(
     if (method === "POST" && action === "skip") {
       const ok = await skipArticleAi(db, id);
       if (!ok) return notFound("Queue item not found or not skippable");
+      const article = await getArticleById(db, id);
+      return json(article ? toArticleApiView(article) : { ok: true });
+    }
+
+    if (method === "POST" && action === "dismiss") {
+      const ok = await dismissArticleAi(db, id);
+      if (!ok) return notFound("Queue item not found or not dismissable");
       const article = await getArticleById(db, id);
       return json(article ? toArticleApiView(article) : { ok: true });
     }
@@ -326,6 +351,33 @@ export async function handleApiRequest(
       total,
       source: sourceId ?? null,
       items: items.map(toCollectorRunView),
+    });
+  }
+
+  if (method === "GET" && path === "/api/ai-calls") {
+    const page = Math.max(1, parsePositiveInt(url.searchParams.get("page"), 1));
+    const pageSize = parsePositiveInt(
+      url.searchParams.get("pageSize"),
+      20,
+      100
+    );
+    const statusParam = url.searchParams.get("status");
+    const status =
+      statusParam === "ok" || statusParam === "error" ? statusParam : undefined;
+    const items = await listAiCalls(db, {
+      status,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    });
+    const total = await countAiCalls(db, status);
+    const summary = await summarizeAiCalls(db, status);
+    return json({
+      page,
+      pageSize,
+      total,
+      status: status ?? "all",
+      summary,
+      items: items.map(toAiCallView),
     });
   }
 

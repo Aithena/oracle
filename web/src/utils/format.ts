@@ -82,6 +82,8 @@ export function aiStatusLabel(status?: string | null): string {
       return "失败";
     case "skipped":
       return "已跳过";
+    case "dismissed":
+      return "已移除";
     default:
       return status ?? "";
   }
@@ -103,6 +105,21 @@ export function formatDuration(ms?: number | null): string {
   const minutes = Math.floor(seconds / 60);
   const rest = Math.round(seconds % 60);
   return rest ? `${minutes}m ${rest}s` : `${minutes}m`;
+}
+
+export function formatTokens(value?: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const n = Math.round(value);
+  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(n) >= 10_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(n);
+}
+
+export function chatRoleLabel(role?: string | null): string {
+  if (role === "system") return "系统";
+  if (role === "user") return "用户";
+  if (role === "assistant") return "助手";
+  return role ?? "";
 }
 
 export function sourceStatusClass(status?: string | null): string {

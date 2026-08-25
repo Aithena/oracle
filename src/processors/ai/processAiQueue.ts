@@ -6,11 +6,15 @@ import {
   saveArticleAiResult,
   skipArticleAi,
 } from "../../db/articles";
+import { insertAiCall } from "../../db/aiCalls";
 import type { AppConfig } from "../../config";
 import type { Logger } from "../../utils/logger";
 import { createAIProvider } from "../../ai/createAIProvider";
 import type { AIProvider } from "../../ai/AIProvider";
 import { articleToAiInput } from "../../ai/articleToAiInput";
+import { AiProviderCallError } from "../../ai/AiProviderCallError";
+import { buildAiMessages } from "../../ai/prompts";
+import type { AICallMeta } from "../../ai/types";
 import { AiValidationError } from "../../ai/validateAiResult";
 import type { ArticleRow } from "../../db/types";
 import {
@@ -42,6 +46,24 @@ export interface RunAiProcessOptions {
 
 function createRunId(): string {
   return `ai_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function createCallId(): string {
+  return `aicall_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function fallbackCallMeta(input: ReturnType<typeof articleToAiInput>): AICallMeta {
+  return {
+    model: null,
+    messages: buildAiMessages(input),
+    responseText: null,
+    promptTokens: null,
+    completionTokens: null,
+    totalTokens: null,
+    durationMs: 0,
+    finishReason: null,
+    httpStatus: null,
+  };
 }
 
 async function mapPool(
@@ -149,10 +171,49 @@ export async function runAiProcess(
       const input = articleToAiInput(article);
       const attempts = (article.ai_attempts ?? 0) + 1;
       const maxAttempts = article.ai_max_attempts ?? 3;
+      const callStartedMs = Date.now();
+
+      const persistCall = async (
+        call: AICallMeta,
+        status: "ok" | "error",
+        errorMessage?: string
+      ): Promise<void> => {
+        const finishedAt = new Date().toISOString();
+        const durationMs = call.durationMs || Date.now() - callStartedMs;
+        try {
+          await insertAiCall(db, {
+            id: createCallId(),
+            articleId: article.id,
+            articleTitle: article.title,
+            provider: provider.name,
+            model: call.model,
+            status,
+            startedAt: new Date(Date.now() - durationMs).toISOString(),
+            finishedAt,
+            durationMs,
+            promptTokens: call.promptTokens,
+            completionTokens: call.completionTokens,
+            totalTokens: call.totalTokens,
+            messages: call.messages,
+            responseText: call.responseText,
+            errorMessage: errorMessage ?? null,
+            processRunId: runId,
+            httpStatus: call.httpStatus,
+            finishReason: call.finishReason,
+          });
+        } catch (logError) {
+          log.warn("ai.call.persist_failed", {
+            articleId: article.id,
+            error:
+              logError instanceof Error ? logError.message : String(logError),
+          });
+        }
+      };
 
       try {
-        const result = await provider.summarize(input);
-        await saveArticleAiResult(db, article.id, result);
+        const outcome = await provider.summarize(input);
+        await saveArticleAiResult(db, article.id, outcome.result);
+        await persistCall(outcome.call, "ok");
         stats.completed += 1;
       } catch (error) {
         const message =
@@ -161,6 +222,11 @@ export async function runAiProcess(
             : error instanceof Error
               ? error.message
               : String(error);
+        const call =
+          error instanceof AiProviderCallError
+            ? error.call
+            : fallbackCallMeta(input);
+        await persistCall(call, "error", message);
         const next = await recordAiAttemptFailure(
           db,
           article.id,
