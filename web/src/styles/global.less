@@ -102,11 +102,13 @@ a {
 }
 
 .collect-strip {
-  position: sticky;
-  top: 60px;
-  z-index: 49;
-  background: rgba(228, 236, 234, 0.9);
-  border-bottom: 1px solid var(--line);
+  position: absolute;
+  top: 58px;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  // background: rgba(228, 236, 234, 0.9);
+  // border-bottom: 1px solid var(--line);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
@@ -116,7 +118,7 @@ a {
 }
 
 .collect-strip-track {
-  height: 3px;
+  height: 2px;
   overflow: hidden;
   background: rgba(13, 107, 99, 0.12);
 }
@@ -140,6 +142,7 @@ a {
   color: var(--muted);
   font-size: 0.75rem;
   letter-spacing: 0.02em;
+  display: none;
 }
 
 .collect-strip.active .collect-strip-label {
@@ -190,7 +193,7 @@ a {
 
 .hero-line {
   font-family: var(--font-display);
-  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-size: clamp(1.4rem, 2vw, 2rem);
   margin: 0 0 0.35rem;
 }
 
@@ -198,6 +201,7 @@ a {
   margin: 0 0 1.25rem;
   color: var(--muted);
   max-width: 42rem;
+  font-size: .8rem;
 }
 
 .metrics {
