@@ -1,0 +1,33 @@
+name = "oracle"
+main = "src/index.ts"
+compatibility_date = "2025-08-25"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "oracle"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[assets]
+directory = "./web/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[dev]
+# Preferred local dashboard port; `npm run dev` will walk upward if occupied.
+ip = "127.0.0.1"
+port = 18803
+local_protocol = "http"
+
+# Production: every 15 minutes. Local `npm run dev` also auto-pulls on that cadence.
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+ENVIRONMENT = "local"
+GDELT_MODE = "real"
+AI_PROVIDER = "real"
+MAX_AI_CONCURRENCY = "3"
+AI_BATCH_SIZE = "20"
+COLLECTOR_INTERVAL_MINUTES = "15"

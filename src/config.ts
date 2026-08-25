@@ -1,0 +1,69 @@
+export type EnvironmentName = "local" | "staging" | "production";
+export type GdeltMode = "mock" | "real";
+export type AiProviderName = "mock" | "real";
+
+export interface AppConfig {
+  environment: EnvironmentName;
+  gdeltMode: GdeltMode;
+  aiProvider: AiProviderName;
+  maxAiConcurrency: number;
+  aiBatchSize: number;
+  aiApiKey?: string;
+  aiModel?: string;
+  /** OpenAI-compatible base, e.g. https://api.deepseek.com/v1 */
+  aiBaseUrl?: string;
+  /** Auto-collect cadence; keep in sync with wrangler.toml crons. */
+  collectorIntervalMinutes: number;
+}
+
+export interface EnvBindings {
+  DB: D1Database;
+  ASSETS?: Fetcher;
+  ENVIRONMENT?: string;
+  GDELT_MODE?: string;
+  AI_PROVIDER?: string;
+  MAX_AI_CONCURRENCY?: string;
+  AI_BATCH_SIZE?: string;
+  AI_API_KEY?: string;
+  AI_MODEL?: string;
+  AI_BASE_URL?: string;
+  COLLECTOR_INTERVAL_MINUTES?: string;
+}
+
+function parseEnvironment(value: string | undefined): EnvironmentName {
+  if (value === "staging" || value === "production" || value === "local") {
+    return value;
+  }
+  return "local";
+}
+
+function parseGdeltMode(value: string | undefined): GdeltMode {
+  return value === "real" ? "real" : "mock";
+}
+
+function parseAiProvider(value: string | undefined): AiProviderName {
+  return value === "real" ? "real" : "mock";
+}
+
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+  if (!value) return fallback;
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+export function loadConfig(env: EnvBindings): AppConfig {
+  return {
+    environment: parseEnvironment(env.ENVIRONMENT),
+    gdeltMode: parseGdeltMode(env.GDELT_MODE),
+    aiProvider: parseAiProvider(env.AI_PROVIDER),
+    maxAiConcurrency: parsePositiveInt(env.MAX_AI_CONCURRENCY, 3),
+    aiBatchSize: parsePositiveInt(env.AI_BATCH_SIZE, 20),
+    aiApiKey: env.AI_API_KEY,
+    aiModel: env.AI_MODEL,
+    aiBaseUrl: env.AI_BASE_URL,
+    collectorIntervalMinutes: parsePositiveInt(
+      env.COLLECTOR_INTERVAL_MINUTES,
+      15
+    ),
+  };
+}

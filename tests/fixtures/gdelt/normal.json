@@ -1,0 +1,15 @@
+[
+  {
+    "source": "gdelt_gkg",
+    "sourceId": "20260825120000-N001",
+    "title": "NVIDIA announces AI investment",
+    "url": "https://example.com/news/nvidia-ai-investment",
+    "publishedAt": "20260825114500",
+    "language": "en",
+    "rawPayload": {
+      "sourceName": "Example News",
+      "themes": "TECHNOLOGY;ECONOMY",
+      "content": "technology economy semiconductor investment"
+    }
+  }
+]

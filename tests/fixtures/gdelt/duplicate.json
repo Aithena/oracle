@@ -1,0 +1,20 @@
+[
+  {
+    "source": "gdelt_gkg",
+    "sourceId": "dup-1",
+    "title": "NVIDIA announces AI investment",
+    "url": "https://example.com/news/nvidia-ai-investment",
+    "publishedAt": "20260825114500",
+    "language": "en",
+    "rawPayload": { "content": "technology" }
+  },
+  {
+    "source": "gdelt_gkg",
+    "sourceId": "dup-2",
+    "title": "NVIDIA announces new AI investment",
+    "url": "https://example.com/news/nvidia-ai-investment-2",
+    "publishedAt": "20260825114600",
+    "language": "en",
+    "rawPayload": { "content": "technology" }
+  }
+]

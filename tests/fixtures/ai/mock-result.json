@@ -1,0 +1,9 @@
+{
+  "title_zh": "英伟达宣布人工智能投资",
+  "summary": "测试摘要",
+  "key_points": ["测试重点一", "测试重点二", "测试重点三"],
+  "keywords": ["人工智能", "科技", "英伟达", "芯片", "投资"],
+  "entities": [{ "name": "英伟达", "type": "COMPANY" }],
+  "category": "technology",
+  "importance": 0.82
+}

@@ -1,0 +1,11 @@
+[
+  {
+    "source": "gdelt_gkg",
+    "sourceId": "large-1",
+    "title": "Technology briefing item 1",
+    "url": "https://example.com/news/large-1",
+    "publishedAt": "20260825120000",
+    "language": "en",
+    "rawPayload": { "content": "technology update 1" }
+  }
+]

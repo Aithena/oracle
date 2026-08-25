@@ -1,0 +1,6 @@
+# Local secrets for wrangler / getPlatformProxy (NEVER commit this file as .dev.vars with real keys)
+
+# DeepSeek example:
+AI_API_KEY=sk-your-deepseek-key
+AI_MODEL=deepseek-chat
+AI_BASE_URL=https://api.deepseek.com/v1

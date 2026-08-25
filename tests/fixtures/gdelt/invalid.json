@@ -1,0 +1,13 @@
+[
+  {
+    "source": "gdelt_gkg",
+    "sourceId": "bad-1",
+    "title": "Missing URL"
+  },
+  {
+    "source": "gdelt_gkg",
+    "sourceId": "bad-2",
+    "url": "not-a-url",
+    "title": "Bad URL"
+  }
+]

@@ -1,0 +1,315 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
+import {
+  listQueue,
+  processQueueBatch,
+  requeueMissingZh,
+  resetStuck,
+  retryAllFailed,
+  retryQueueItem,
+  retrySkippedHigh,
+  setQueuePriority,
+  skipQueueItem,
+} from "@/api/client";
+import type { Article, QueueSummary } from "@/api/types";
+import { displayTitle, formatTime, priorityLabel, aiStatusLabel } from "@/utils/format";
+
+const QUEUE_AUTO_KEY = "oracle.queue.auto";
+const PAGE_SIZE = 40;
+
+const route = useRoute();
+const router = useRouter();
+
+const loading = ref(true);
+const error = ref("");
+const items = ref<Article[]>([]);
+const total = ref(0);
+const page = ref(1);
+const summary = ref<QueueSummary>({
+  pending: 0,
+  processing: 0,
+  failed: 0,
+  skipped: 0,
+  completed: 0,
+});
+const feedback = ref("");
+const feedbackError = ref(false);
+const autoOn = ref(localStorage.getItem(QUEUE_AUTO_KEY) === "1");
+const busy = ref(false);
+let autoTimer: number | undefined;
+
+const status = computed(() => String(route.query.status ?? "all"));
+const showPager = computed(() => total.value > PAGE_SIZE);
+
+const statusOptions = [
+  { value: "all", label: "全部" },
+  { value: "pending", label: "待处理" },
+  { value: "processing", label: "处理中" },
+  { value: "failed", label: "失败" },
+  { value: "skipped", label: "已跳过" },
+];
+
+function readQuery(): void {
+  const raw = Number(route.query.page ?? 1);
+  page.value = Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
+}
+
+function buildQuery(nextStatus: string, nextPage: number): Record<string, string> {
+  const next: Record<string, string> = {};
+  if (nextStatus !== "all") next.status = nextStatus;
+  if (nextPage > 1) next.page = String(nextPage);
+  return next;
+}
+
+function setFeedback(text: string, isError = false): void {
+  feedback.value = text;
+  feedbackError.value = isError;
+}
+
+async function load(): Promise<void> {
+  loading.value = true;
+  error.value = "";
+  try {
+    const data = await listQueue(status.value, {
+      page: page.value,
+      pageSize: PAGE_SIZE,
+    });
+    items.value = data.items ?? [];
+    total.value = data.total ?? 0;
+    summary.value = data.summary ?? summary.value;
+    const maxPage = Math.max(1, Math.ceil(total.value / PAGE_SIZE) || 1);
+    if (page.value > maxPage) {
+      void router.replace({
+        path: "/queue",
+        query: buildQuery(status.value, maxPage),
+      });
+    }
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    loading.value = false;
+  }
+}
+
+function onStatusChange(value: string): void {
+  void router.push({ path: "/queue", query: buildQuery(value, 1) });
+}
+
+function onPageChange(next: number): void {
+  void router.push({ path: "/queue", query: buildQuery(status.value, next) });
+}
+
+async function processBatch(): Promise<void> {
+  busy.value = true;
+  try {
+    const result = await processQueueBatch();
+    await load();
+    setFeedback(
+      `本批：领取 ${result.claimed ?? 0}，成功 ${result.completed ?? 0}，失败 ${result.failed ?? 0}，重入队 ${result.requeued ?? 0}`
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    setFeedback(message, true);
+    ElMessage.error(message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function retryFailed(): Promise<void> {
+  await retryAllFailed();
+  await load();
+  setFeedback("已把失败库全部重试入队");
+}
+
+async function retrySkippedHighItems(): Promise<void> {
+  const result = await retrySkippedHigh();
+  await load();
+  setFeedback(`已把 ${result.retried ?? 0} 条高优已跳过重新入队，请开启自动消化或点「立即处理一批」`);
+}
+
+async function resetStuckItems(): Promise<void> {
+  await resetStuck(15);
+  await load();
+  setFeedback("已重置卡住的处理中任务");
+}
+
+async function requeueZh(): Promise<void> {
+  const result = await requeueMissingZh(200);
+  ElMessage.success(`已重新入队 ${result.requeued ?? 0} 条，请开启自动消化或点「立即处理一批」`);
+  await load();
+}
+
+async function setPriority(id: string, priority: 10 | 0 | -10): Promise<void> {
+  await setQueuePriority(id, priority);
+  setFeedback("已更新优先级");
+  await load();
+}
+
+async function retryItem(id: string): Promise<void> {
+  setFeedback("正在重试并处理…");
+  await retryQueueItem(id);
+  const processed = await processQueueBatch();
+  setFeedback(
+    `已抬高优先级并触发处理（领取 ${processed.claimed ?? 0}，成功 ${processed.completed ?? 0}，失败 ${processed.failed ?? 0}${
+      processed.errorMessage ? `；${processed.errorMessage}` : ""
+    }）`
+  );
+  await load();
+}
+
+async function skipItem(id: string): Promise<void> {
+  await skipQueueItem(id);
+  setFeedback("已跳过");
+  await load();
+}
+
+function openItem(id: string): void {
+  void router.push({ name: "article", params: { id } });
+}
+
+function setupAuto(): void {
+  if (autoTimer) {
+    window.clearInterval(autoTimer);
+    autoTimer = undefined;
+  }
+  if (!autoOn.value) return;
+  autoTimer = window.setInterval(() => {
+    if (route.name !== "queue") return;
+    void processQueueBatch()
+      .then(() => load())
+      .catch(() => undefined);
+  }, 8000);
+}
+
+function onAutoChange(value: string | number | boolean): void {
+  const enabled = value === true;
+  autoOn.value = enabled;
+  localStorage.setItem(QUEUE_AUTO_KEY, enabled ? "1" : "0");
+  setupAuto();
+}
+
+watch(
+  () => route.query,
+  () => {
+    readQuery();
+    void load();
+  }
+);
+
+onMounted(() => {
+  readQuery();
+  void load();
+  setupAuto();
+});
+
+onUnmounted(() => {
+  if (autoTimer) window.clearInterval(autoTimer);
+});
+</script>
+
+<template>
+  <h1 class="hero-line">AI 处理队列</h1>
+  <p class="lede">仅高价值信息会进入此队列做摘要；其余已入库但不占用 AI。失败满 3 次进入失败库，可手动重试。</p>
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="label">待处理</div>
+      <div class="value">{{ summary.pending }}</div>
+    </div>
+    <div class="metric">
+      <div class="label">处理中</div>
+      <div class="value">{{ summary.processing }}</div>
+    </div>
+    <div class="metric">
+      <div class="label">失败库</div>
+      <div class="value">{{ summary.failed }}</div>
+    </div>
+    <div class="metric">
+      <div class="label">已跳过</div>
+      <div class="value">{{ summary.skipped }}</div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="toolbar queue-toolbar">
+      <el-select :model-value="status" style="width: 8rem" @change="onStatusChange">
+        <el-option
+          v-for="option in statusOptions"
+          :key="option.value"
+          :label="option.label"
+          :value="option.value"
+        />
+      </el-select>
+      <el-button type="primary" :loading="busy" @click="processBatch">立即处理一批</el-button>
+      <el-button @click="retryFailed">失败库全部重试</el-button>
+      <el-button @click="retrySkippedHighItems">高优已跳过重新入队</el-button>
+      <el-button @click="resetStuckItems">重置卡住的处理中任务</el-button>
+      <el-button @click="requeueZh">缺中文标题的重新入队</el-button>
+      <label class="auto-toggle">
+        <el-switch v-model="autoOn" @change="onAutoChange" />
+        自动消化（每 8 秒）
+      </label>
+    </div>
+
+    <el-alert
+      v-if="feedback"
+      class="queue-feedback"
+      :title="feedback"
+      :type="feedbackError ? 'error' : 'success'"
+      show-icon
+      :closable="true"
+      @close="feedback = ''"
+    />
+
+    <el-skeleton v-if="loading" :rows="8" animated />
+    <el-alert v-else-if="error" type="error" :title="`加载失败：${error}`" show-icon :closable="false" />
+    <template v-else>
+      <div class="meta" style="margin-bottom: 0.75rem">共 {{ total }} 条</div>
+      <div v-if="items.length" class="list">
+        <div v-for="item in items" :key="item.id" class="item queue-item">
+          <div class="item-title">{{ displayTitle(item) }}</div>
+          <div class="meta">
+            <el-tag size="small">{{ aiStatusLabel(item.aiStatus) }}</el-tag>
+            <span class="pill">优先级 {{ priorityLabel(item.aiPriority) }} ({{ item.aiPriority }})</span>
+            <span>尝试 {{ item.aiAttempts }}/{{ item.aiMaxAttempts }}</span>
+            <span>{{ item.source }}</span>
+            <span>{{ formatTime(item.collectedAt) }}</span>
+          </div>
+          <div v-if="item.aiLastError" class="error">错误：{{ item.aiLastError }}</div>
+          <div class="queue-actions">
+            <el-button size="small" @click="setPriority(item.id, 10)">高优</el-button>
+            <el-button size="small" @click="setPriority(item.id, 0)">中优</el-button>
+            <el-button size="small" @click="setPriority(item.id, -10)">低优</el-button>
+            <el-button size="small" @click="retryItem(item.id)">手动重试</el-button>
+            <el-button size="small" @click="skipItem(item.id)">跳过</el-button>
+            <el-button size="small" type="primary" plain @click="openItem(item.id)">详情</el-button>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else description="队列为空。" />
+      <div v-if="showPager" class="pager">
+        <el-pagination
+          background
+          layout="prev, pager, next"
+          :current-page="page"
+          :page-size="PAGE_SIZE"
+          :total="total"
+          @current-change="onPageChange"
+        />
+      </div>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+</style>
