@@ -20,7 +20,7 @@ const aiRate = () => {
       <div class="value">{{ stats.todayCollectedCount ?? 0 }}</div>
     </div>
     <div class="metric">
-      <div class="label">高价值信息</div>
+      <div class="label">高价值信息 (≥80)</div>
       <div class="value">{{ stats.highImportanceCount ?? 0 }}</div>
     </div>
     <div class="metric">

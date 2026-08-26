@@ -375,6 +375,8 @@ export async function insertArticle(
   extras: {
     aiStatus?: ArticleAiStatus;
     aiPriority?: number;
+    preScore?: number | null;
+    filterReason?: string | null;
   } = {}
 ): Promise<{ inserted: boolean; id: string }> {
   const id = (await sha256Hex(`${doc.source}|${doc.url}`)).slice(0, 32);
@@ -388,8 +390,8 @@ export async function insertArticle(
       summary, key_points, keywords, entities,
       category, importance, content_hash, ai_status,
       ai_priority, ai_attempts, ai_max_attempts, ai_last_error, ai_queued_at,
-      created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, 0, 3, NULL, ?, ?, ?)`,
+      created_at, updated_at, pre_score, filter_reason
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, 0, 3, NULL, ?, ?, ?, ?, ?)`,
     id,
     doc.source,
     doc.sourceDocumentId,
@@ -404,7 +406,9 @@ export async function insertArticle(
     extras.aiPriority ?? 0,
     queuedAt,
     now,
-    now
+    now,
+    extras.preScore ?? null,
+    extras.filterReason ?? null
   );
 
   return { inserted: result.changes > 0, id };

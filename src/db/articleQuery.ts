@@ -1,5 +1,6 @@
 import type { Database } from "./Database";
 import type { ArticleAiStatus, ArticleRow } from "./types";
+import { SCORE_HIGH_MIN } from "../processors/filter/preScore";
 
 export interface ArticleListFilter {
   category?: string;
@@ -9,7 +10,7 @@ export interface ArticleListFilter {
   to?: string;
   source?: string;
   aiStatus?: ArticleAiStatus;
-  /** Articles selected as high-value for AI (not skipped at ingest). */
+  /** Pre-score ≥ 80, or legacy rows that were not skipped/dismissed. */
   excludeSkipped?: boolean;
 }
 
@@ -43,8 +44,10 @@ export function buildArticleFilterSql(filter: ArticleListFilter = {}): SqlParts 
     params.push(filter.aiStatus);
   }
   if (filter.excludeSkipped) {
-    clauses.push("ai_status != ?");
-    params.push("skipped");
+    clauses.push(
+      "(pre_score >= ? OR (pre_score IS NULL AND ai_status NOT IN ('skipped', 'dismissed')))"
+    );
+    params.push(SCORE_HIGH_MIN);
   }
   if (filter.importanceMin !== undefined) {
     clauses.push("importance >= ?");
@@ -93,6 +96,8 @@ export interface ArticleApiView {
   titleZh: string | null;
   /** Prefer Chinese title for UI. */
   displayTitle: string;
+  preScore?: number | null;
+  filterReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -132,6 +137,8 @@ export function toArticleApiView(row: ArticleRow): ArticleApiView {
     aiQueuedAt: row.ai_queued_at ?? null,
     titleZh: row.title_zh ?? null,
     displayTitle: (row.title_zh && row.title_zh.trim()) || row.title,
+    preScore: row.pre_score ?? null,
+    filterReason: row.filter_reason ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

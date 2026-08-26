@@ -35,6 +35,8 @@ export interface Article {
   aiQueuedAt: string | null;
   titleZh: string | null;
   displayTitle: string;
+  preScore?: number | null;
+  filterReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -34,6 +34,8 @@ export interface ArticleRow {
   title_zh: string | null;
   created_at: string;
   updated_at: string;
+  pre_score?: number | null;
+  filter_reason?: string | null;
 }
 
 export interface SourceStateRow {

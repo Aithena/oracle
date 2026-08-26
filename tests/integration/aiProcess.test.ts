@@ -136,7 +136,7 @@ function seedPending(db: MemoryDatabase, n: number): void {
       content_hash: `hash-${i}`,
       content: "Themes: TECHNOLOGY | Persons: NVIDIA",
       ai_status: "pending",
-      ai_priority: i === 0 ? 10 : 0,
+      ai_priority: 10,
       ai_attempts: 0,
       ai_max_attempts: 3,
       ai_last_error: null,

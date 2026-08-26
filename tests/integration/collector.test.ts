@@ -90,6 +90,8 @@ class MemoryDatabase implements Database {
         ai_queued_at: params[12],
         created_at: params[13],
         updated_at: params[14],
+        pre_score: params[15],
+        filter_reason: params[16],
       });
       return { changes: 1 };
     }
@@ -241,5 +243,29 @@ describe("runCollector mock mode", () => {
     expect(stats.status).toBe("ok");
     expect(stats.saved).toBe(0);
     expect(stats.filtered + stats.duplicates).toBeGreaterThan(0);
+  });
+
+  it("caps AI enqueue at Top-K by pre-score", async () => {
+    const db = new MemoryDatabase();
+    const config = loadConfig({
+      DB: {} as D1Database,
+      GDELT_MODE: "mock",
+      MAX_AI_ENQUEUE_PER_RUN: "20",
+    } satisfies EnvBindings);
+    const logger = createLogger({ test: true });
+
+    const stats = await runCollector(db, config, logger, {
+      sourceId: "gdelt_gkg",
+      fixture: "queueCap",
+      enqueueBudget: 3,
+    });
+
+    expect(stats.status).toBe("ok");
+    expect(stats.saved).toBe(8);
+    expect(stats.aiCandidates).toBe(8);
+    expect(stats.aiPending).toBe(3);
+    expect(stats.aiCapDropped).toBe(5);
+    expect(db.articles.filter((a) => a.ai_status === "pending")).toHaveLength(3);
+    expect(db.articles.filter((a) => a.filter_reason === "ai_cap")).toHaveLength(5);
   });
 });

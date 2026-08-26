@@ -5,7 +5,8 @@ export type GdeltFixtureName =
   | "empty"
   | "duplicate"
   | "invalid"
-  | "large";
+  | "large"
+  | "queueCap";
 
 const FIXTURES: Record<GdeltFixtureName, RawDocument[]> = {
   empty: [],
@@ -32,8 +33,8 @@ const FIXTURES: Record<GdeltFixtureName, RawDocument[]> = {
       language: "en",
       rawPayload: {
         sourceName: "Example News",
-        themes: "TECHNOLOGY;ECONOMY",
-        content: "Themes: TECHNOLOGY;ECONOMY",
+        themes: "SEMICONDUCTOR;TECHNOLOGY;ECONOMY",
+        content: "Themes: SEMICONDUCTOR;TECHNOLOGY;ECONOMY",
       },
     },
     {
@@ -126,6 +127,27 @@ const FIXTURES: Record<GdeltFixtureName, RawDocument[]> = {
     rawPayload: {
       themes: "TECHNOLOGY",
       content: `Themes: TECHNOLOGY`,
+    },
+  })),
+  queueCap: [
+    "ASML HighNA lithography export ban",
+    "TSMC Arizona fab subsidy fight",
+    "Samsung foundry yield drop crisis",
+    "Intel 18A process delay warning",
+    "Nvidia HBM supply squeeze",
+    "SK Hynix memory export license",
+    "Qualcomm modem China restriction",
+    "Broadcom custom ASIC freeze",
+  ].map((title, i) => ({
+    source: "gdelt_gkg",
+    sourceId: `cap-${i + 1}`,
+    title,
+    url: `https://example.com/news/cap-${i + 1}`,
+    publishedAt: "20260825120000",
+    language: "en",
+    rawPayload: {
+      themes: "SEMICONDUCTOR;TECHNOLOGY",
+      content: `Themes: SEMICONDUCTOR;TECHNOLOGY`,
     },
   })),
 };

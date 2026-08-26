@@ -11,13 +11,18 @@ import {
 } from "../db/sourceState";
 import type { AppConfig } from "../config";
 import type { Logger } from "../utils/logger";
-import type { DataSourceAdapter } from "./base/DataSourceAdapter";
+import type { DataSourceAdapter, NormalizedDocument } from "./base/DataSourceAdapter";
 import { GdeltAdapter } from "./gdelt/GdeltAdapter";
 import {
   isDuplicateDocument,
   rememberInBatch,
 } from "../processors/dedup/dedup";
-import { filterDocument, shouldEnqueueForAi } from "../processors/filter/filterDocument";
+import {
+  filterDocument,
+  shouldEnqueueForAi,
+  type FilterDecision,
+} from "../processors/filter/filterDocument";
+import { selectTopKIndexes } from "../processors/filter/preScore";
 import { GDELT_SOURCE_IDS } from "./schedule";
 
 export interface CollectorRunStats {
@@ -31,6 +36,8 @@ export interface CollectorRunStats {
   filtered: number;
   saved: number;
   aiPending: number;
+  aiCandidates: number;
+  aiCapDropped: number;
   errors: number;
   durationMs: number;
   cursorBefore: string | null;
@@ -44,6 +51,8 @@ export interface RunCollectorOptions {
   fixture?: string;
   maxRecords?: number;
   runId?: string;
+  /** Remaining AI-queue slots for this run (shared across GKG+Events in cron). */
+  enqueueBudget?: number;
 }
 
 function createRunId(): string {
@@ -90,6 +99,8 @@ export async function runCollector(
     filtered: 0,
     saved: 0,
     aiPending: 0,
+    aiCandidates: 0,
+    aiCapDropped: 0,
     errors: 0,
     durationMs: 0,
     cursorBefore,
@@ -119,6 +130,11 @@ export async function runCollector(
       titles: [] as string[],
     };
 
+    const accepted: Array<{
+      normalized: NormalizedDocument;
+      decision: FilterDecision;
+    }> = [];
+
     for (const raw of rawDocs) {
       try {
         const normalized = await adapter.normalize(raw);
@@ -143,15 +159,56 @@ export async function runCollector(
           stats.filtered += 1;
         }
 
-        const enqueue = shouldEnqueueForAi(decision);
-        const { inserted } = await insertArticle(db, normalized, {
+        accepted.push({ normalized, decision });
+        rememberInBatch(batchSeen, normalized);
+      } catch (error) {
+        stats.errors += 1;
+        log.warn("collector.record_error", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    const cap = options.enqueueBudget ?? config.maxAiEnqueuePerRun;
+    const eligibleIndexes = accepted
+      .map((item, index) => (shouldEnqueueForAi(item.decision) ? index : -1))
+      .filter((index) => index >= 0);
+    stats.aiCandidates = eligibleIndexes.length;
+    const enqueueIndexes = selectTopKIndexes(
+      eligibleIndexes.map((index) => accepted[index]!),
+      cap,
+      (item) => item.decision.score
+    );
+    const enqueueSet = new Set(
+      [...enqueueIndexes].map((rankIndex) => eligibleIndexes[rankIndex]!)
+    );
+    stats.aiCapDropped = Math.max(0, stats.aiCandidates - enqueueSet.size);
+
+    for (let i = 0; i < accepted.length; i += 1) {
+      const item = accepted[i]!;
+      const eligible = shouldEnqueueForAi(item.decision);
+      const enqueue = enqueueSet.has(i);
+      const filterReason = enqueue
+        ? item.decision.reason
+        : eligible
+          ? "ai_cap"
+          : item.decision.reason;
+      try {
+        const { inserted } = await insertArticle(db, item.normalized, {
           aiStatus: enqueue ? "pending" : "skipped",
-          aiPriority: enqueue ? 10 : decision.priority === "low" ? -10 : 0,
+          aiPriority: enqueue
+            ? item.decision.score
+            : eligible
+              ? item.decision.score
+              : item.decision.priority === "low"
+                ? -10
+                : 0,
+          preScore: item.decision.score,
+          filterReason: filterReason ?? null,
         });
         if (inserted) {
           stats.saved += 1;
           if (enqueue) stats.aiPending += 1;
-          rememberInBatch(batchSeen, normalized);
         } else {
           stats.duplicates += 1;
         }
@@ -186,6 +243,9 @@ export async function runCollector(
       duplicates: stats.duplicates,
       filtered: stats.filtered,
       saved: stats.saved,
+      aiCandidates: stats.aiCandidates,
+      aiEnqueued: stats.aiPending,
+      aiCapDropped: stats.aiCapDropped,
       errors: stats.errors,
       cursorAfter,
     });
@@ -221,14 +281,16 @@ export async function runAllGdeltCollectors(
   options: { fixture?: string; maxRecords?: number } = {}
 ): Promise<CollectorRunStats[]> {
   const results: CollectorRunStats[] = [];
+  let remaining = config.maxAiEnqueuePerRun;
   for (const sourceId of GDELT_SOURCE_IDS) {
-    results.push(
-      await runCollector(db, config, logger, {
-        sourceId,
-        fixture: options.fixture,
-        maxRecords: options.maxRecords,
-      })
-    );
+    const stats = await runCollector(db, config, logger, {
+      sourceId,
+      fixture: options.fixture,
+      maxRecords: options.maxRecords,
+      enqueueBudget: remaining,
+    });
+    remaining = Math.max(0, remaining - stats.aiPending);
+    results.push(stats);
   }
   return results;
 }

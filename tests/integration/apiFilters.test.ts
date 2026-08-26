@@ -23,6 +23,13 @@ class MemoryDatabase implements Database {
         rows = rows.filter((a) => a.source === source);
       }
     }
+    if (sql.includes("pre_score >= ?")) {
+      const min = Number(params[i++]);
+      rows = rows.filter((a) => {
+        if (a.pre_score != null) return a.pre_score >= min;
+        return a.ai_status !== "skipped" && a.ai_status !== "dismissed";
+      });
+    }
     if (sql.includes("ai_status != ?")) {
       const status = params[i++];
       rows = rows.filter((a) => a.ai_status !== status);

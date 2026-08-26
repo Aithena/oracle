@@ -16,6 +16,7 @@ describe("loadConfig", () => {
     expect(config.aiProvider).toBe("mock");
     expect(config.maxAiConcurrency).toBe(3);
     expect(config.aiBatchSize).toBe(20);
+    expect(config.maxAiEnqueuePerRun).toBe(20);
     expect(config.collectorIntervalMinutes).toBe(15);
   });
 
@@ -27,6 +28,7 @@ describe("loadConfig", () => {
         AI_PROVIDER: "real",
         MAX_AI_CONCURRENCY: "5",
         AI_BATCH_SIZE: "50",
+        MAX_AI_ENQUEUE_PER_RUN: "30",
         AI_MODEL: "test-model",
       })
     );
@@ -35,6 +37,7 @@ describe("loadConfig", () => {
     expect(config.aiProvider).toBe("real");
     expect(config.maxAiConcurrency).toBe(5);
     expect(config.aiBatchSize).toBe(50);
+    expect(config.maxAiEnqueuePerRun).toBe(30);
     expect(config.aiModel).toBe("test-model");
   });
 

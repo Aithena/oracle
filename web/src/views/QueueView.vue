@@ -398,7 +398,7 @@ onUnmounted(() => {
 
 <template>
   <h1 class="hero-line">AI 处理队列</h1>
-  <p class="lede">仅高价值信息会进入此队列做摘要；其余已入库但不占用 AI。失败满 3 次进入失败库，可手动重试。跳过或失败不想再处理时，可以移出队列（文章仍保留）。</p>
+  <p class="lede">预评分 ≥ 80 才会进入此队列做摘要；其余已入库但不占用 AI。失败满 3 次进入失败库，可手动重试。跳过或失败不想再处理时，可以移出队列（文章仍保留）。</p>
 
   <div class="metrics">
     <div class="metric">
@@ -502,7 +502,8 @@ onUnmounted(() => {
           <div class="item-title">{{ displayTitle(item) }}</div>
           <div class="meta">
             <el-tag size="small">{{ aiStatusLabel(item.aiStatus) }}</el-tag>
-            <span class="pill">优先级 {{ priorityLabel(item.aiPriority) }} ({{ item.aiPriority }})</span>
+            <span class="pill">评分 {{ item.preScore ?? item.aiPriority }}</span>
+            <span class="pill">优先级 {{ priorityLabel(item.aiPriority) }}</span>
             <span>尝试 {{ item.aiAttempts }}/{{ item.aiMaxAttempts }}</span>
             <span>{{ item.source }}</span>
             <span>{{ formatTime(item.collectedAt) }}</span>

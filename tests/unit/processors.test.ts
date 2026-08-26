@@ -67,6 +67,7 @@ describe("filterDocument", () => {
     });
     const decision = filterDocument(tech!);
     expect(decision.priority).toBe("high");
+    expect(decision.score).toBeGreaterThanOrEqual(80);
     expect(shouldEnqueueForAi(decision)).toBe(true);
   });
 
@@ -80,6 +81,7 @@ describe("filterDocument", () => {
     });
     const decision = filterDocument(doc!);
     expect(decision.priority).toBe("high");
+    expect(decision.score).toBeGreaterThanOrEqual(80);
     expect(shouldEnqueueForAi(decision)).toBe(true);
   });
 
@@ -93,7 +95,8 @@ describe("filterDocument", () => {
     });
     const decision = filterDocument(doc!);
     expect(decision.accept).toBe(true);
-    expect(decision.priority).toBe("normal");
+    expect(decision.priority).toBe("low");
+    expect(decision.score).toBeLessThan(50);
     expect(shouldEnqueueForAi(decision)).toBe(false);
   });
 });

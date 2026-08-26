@@ -1,4 +1,12 @@
 import type { NormalizedDocument } from "../../collectors/base/DataSourceAdapter";
+import {
+  AI_ENQUEUE_MIN_SCORE,
+  hasHint,
+  haystack,
+  priorityFromScore,
+  scoreSignals,
+  type ScoreSignals,
+} from "./preScore";
 
 export type FilterPriority = "high" | "normal" | "low";
 
@@ -7,17 +15,11 @@ export interface FilterDecision {
   accept: boolean;
   priority: FilterPriority;
   reason?: string;
+  /** 0–100 pre-score. */
+  score: number;
 }
 
-export interface FilterSignals {
-  title: string;
-  url?: string;
-  content?: string | null;
-  sourceName?: string | null;
-  themes?: string | null;
-  goldstein?: number | null;
-  eventCode?: string | null;
-}
+export interface FilterSignals extends ScoreSignals {}
 
 const LOW_PRIORITY_HINTS = [
   "entertainment",
@@ -30,122 +32,45 @@ const LOW_PRIORITY_HINTS = [
   "hollywood",
 ];
 
-/** Topic tokens that count as high-value for AI (word / theme fragment). */
-const HIGH_PRIORITY_HINTS = [
-  "politics",
-  "political",
-  "election",
-  "geopolit",
-  "diplomacy",
-  "sanction",
-  "economy",
-  "econ_",
-  "epu_",
-  "finance",
-  "financial",
-  "monetary",
-  "central bank",
-  "inflation",
-  "tariff",
-  "market",
-  "trade",
-  "technology",
-  "semiconductor",
-  "cyber",
-  "science",
-  "business",
-  "military",
-  "armedconflict",
-  "war",
-  "terror",
-  "nuclear",
-  "energy",
-  "opec",
-  "climate",
-  "environment",
-  "health",
-  "pandemic",
-  "epidemic",
-  "disaster",
-  "earthquake",
-  "protest",
-  "nato",
-  "treaty",
-  "ai",
-];
-
-/** CAMEO root codes with material geopolitical impact (threaten → mass violence). */
-const HIGH_IMPACT_CAMEO_ROOTS = new Set([13, 14, 15, 16, 17, 18, 19, 20]);
-
-function haystack(signals: FilterSignals): string {
-  return [
-    signals.title,
-    signals.content ?? "",
-    signals.sourceName ?? "",
-    signals.themes ?? "",
-    signals.eventCode ? `cameo:${signals.eventCode}` : "",
-  ]
-    .join("\n")
-    .toLowerCase();
-}
-
-function hasHint(text: string, hint: string): boolean {
-  const needle = hint.toLowerCase();
-  if (needle.includes("_") || needle.includes(" ")) {
-    return text.includes(needle);
-  }
-  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:[^a-z0-9]|$)`, "i").test(text);
-}
-
-function cameoRoot(code?: string | null): number | undefined {
-  if (!code) return undefined;
-  const digits = code.trim().match(/^\d{2}/);
-  if (!digits) return undefined;
-  const n = Number.parseInt(digits[0], 10);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 /**
- * Soft filter: never hard-deletes by default; marks low-priority entertainment-like content.
- * Only `priority === "high"` should enter the AI queue.
+ * Score-based filter. Articles are still saved unless required fields are missing.
+ * Only score >= 80 (high) is eligible for the AI queue.
  */
 export function filterSignals(signals: FilterSignals): FilterDecision {
   if (!signals.title.trim()) {
-    return { accept: false, priority: "low", reason: "missing_required_fields" };
+    return {
+      accept: false,
+      priority: "low",
+      reason: "missing_required_fields",
+      score: 0,
+    };
   }
   if (signals.url !== undefined && !signals.url.trim()) {
-    return { accept: false, priority: "low", reason: "missing_required_fields" };
+    return {
+      accept: false,
+      priority: "low",
+      reason: "missing_required_fields",
+      score: 0,
+    };
   }
 
   const text = haystack(signals);
   if (LOW_PRIORITY_HINTS.some((h) => hasHint(text, h))) {
-    return { accept: true, priority: "low", reason: "low_priority_topic" };
+    return {
+      accept: true,
+      priority: "low",
+      reason: "low_priority_topic",
+      score: 20,
+    };
   }
 
-  const eventCode =
-    signals.eventCode ??
-    signals.title.match(/cameo[:\s]+(\d+)/i)?.[1];
-
-  const goldstein = signals.goldstein;
-  if (
-    typeof goldstein === "number" &&
-    Number.isFinite(goldstein) &&
-    Math.abs(goldstein) >= 4
-  ) {
-    return { accept: true, priority: "high", reason: "goldstein" };
-  }
-
-  const root = cameoRoot(eventCode);
-  if (root !== undefined && HIGH_IMPACT_CAMEO_ROOTS.has(root)) {
-    return { accept: true, priority: "high", reason: "cameo_impact" };
-  }
-
-  if (HIGH_PRIORITY_HINTS.some((h) => hasHint(text, h))) {
-    return { accept: true, priority: "high", reason: "high_priority_topic" };
-  }
-
-  return { accept: true, priority: "normal" };
+  const scored = scoreSignals(signals);
+  return {
+    accept: true,
+    priority: priorityFromScore(scored.score),
+    reason: scored.reason,
+    score: scored.score,
+  };
 }
 
 export function filterDocument(doc: NormalizedDocument): FilterDecision {
@@ -157,9 +82,10 @@ export function filterDocument(doc: NormalizedDocument): FilterDecision {
     themes: doc.themes,
     goldstein: doc.goldstein,
     eventCode: doc.eventCode,
+    source: doc.source,
   });
 }
 
 export function shouldEnqueueForAi(decision: FilterDecision): boolean {
-  return decision.accept && decision.priority === "high";
+  return decision.accept && decision.score >= AI_ENQUEUE_MIN_SCORE;
 }

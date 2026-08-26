@@ -15,6 +15,7 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     maxAiConcurrency: 3,
     aiBatchSize: 20,
     collectorIntervalMinutes: 15,
+    maxAiEnqueuePerRun: 20,
     ...overrides,
   };
 }

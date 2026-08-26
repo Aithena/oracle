@@ -34,10 +34,11 @@ describe("buildArticleFilterSql", () => {
     ]);
   });
 
-  it("excludes skipped articles for the high-value ingest set", () => {
+  it("counts high-value as pre-score ≥ 80, not merely unskipped", () => {
     const parts = buildArticleFilterSql({ excludeSkipped: true });
-    expect(parts.whereSql).toContain("ai_status != ?");
-    expect(parts.params).toEqual(["skipped"]);
+    expect(parts.whereSql).toContain("pre_score >= ?");
+    expect(parts.whereSql).toContain("dismissed");
+    expect(parts.params).toEqual([80]);
   });
 });
 

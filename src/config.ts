@@ -25,6 +25,8 @@ export interface AppConfig {
   siliconflowBaseUrl?: string;
   /** Auto-collect cadence; keep in sync with wrangler.toml crons. */
   collectorIntervalMinutes: number;
+  /** Max AI-queue inserts per collector run (Top-K among score >= 80). */
+  maxAiEnqueuePerRun: number;
 }
 
 export interface EnvBindings {
@@ -45,6 +47,7 @@ export interface EnvBindings {
   SILICONFLOW_MODEL?: string;
   SILICONFLOW_BASE_URL?: string;
   COLLECTOR_INTERVAL_MINUTES?: string;
+  MAX_AI_ENQUEUE_PER_RUN?: string;
 }
 
 function parseEnvironment(value: string | undefined): EnvironmentName {
@@ -88,5 +91,6 @@ export function loadConfig(env: EnvBindings): AppConfig {
       env.COLLECTOR_INTERVAL_MINUTES,
       15
     ),
+    maxAiEnqueuePerRun: parsePositiveInt(env.MAX_AI_ENQUEUE_PER_RUN, 20),
   };
 }
