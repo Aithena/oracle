@@ -37,9 +37,13 @@ export interface AiSettingsView {
 
 function envDefaultBackend(config: AppConfig): AiBackendId {
   if (config.aiProvider === "mock") return "mock";
+  if (config.siliconflowApiKey?.trim() && !config.aiApiKey?.trim() && !config.zhipuApiKey?.trim()) {
+    return "siliconflow";
+  }
   if (config.zhipuApiKey?.trim() && !config.aiApiKey?.trim()) return "zhipu";
   if (config.aiApiKey?.trim()) return "deepseek";
   if (config.zhipuApiKey?.trim()) return "zhipu";
+  if (config.siliconflowApiKey?.trim()) return "siliconflow";
   return config.aiProvider === "real" ? "deepseek" : "mock";
 }
 
@@ -51,6 +55,9 @@ function envDefaultModel(config: AppConfig, backend: AiBackendId): string {
   }
   if (backend === "zhipu" && config.zhipuModel) {
     return resolveModelForBackend(def, config.zhipuModel);
+  }
+  if (backend === "siliconflow" && config.siliconflowModel) {
+    return resolveModelForBackend(def, config.siliconflowModel);
   }
   return def.defaultModel;
 }
@@ -94,6 +101,7 @@ function isBackendConfigured(config: AppConfig, id: AiBackendId): boolean {
   if (id === "mock") return true;
   if (id === "deepseek") return Boolean(config.aiApiKey?.trim());
   if (id === "zhipu") return Boolean(config.zhipuApiKey?.trim());
+  if (id === "siliconflow") return Boolean(config.siliconflowApiKey?.trim());
   return false;
 }
 
@@ -157,6 +165,21 @@ export function createAIProvider(
       apiKey: config.zhipuApiKey,
       model,
       baseUrl: config.zhipuBaseUrl ?? def.defaultBaseUrl,
+      logger,
+    });
+  }
+
+  if (backend === "siliconflow") {
+    if (!config.siliconflowApiKey?.trim()) {
+      throw new Error(
+        "硅基流动需要 SILICONFLOW_API_KEY：写入项目根目录 .dev.vars 后重启 npm run dev"
+      );
+    }
+    return new RealAIProvider({
+      name: "siliconflow",
+      apiKey: config.siliconflowApiKey,
+      model,
+      baseUrl: config.siliconflowBaseUrl ?? def.defaultBaseUrl,
       logger,
     });
   }

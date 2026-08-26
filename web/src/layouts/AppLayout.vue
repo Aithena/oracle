@@ -40,17 +40,21 @@ async function refreshRuntimeHint(): Promise<void> {
       runtimeHint.value =
         backend === "zhipu"
           ? "未读到 ZHIPU_API_KEY（请确认 .dev.vars 并重启）"
-          : "未读到 AI_API_KEY（请确认 .dev.vars 并重启当前端口的 npm run dev）";
+          : backend === "siliconflow"
+            ? "未读到 SILICONFLOW_API_KEY（请确认 .dev.vars 并重启）"
+            : "未读到 AI_API_KEY（请确认 .dev.vars 并重启当前端口的 npm run dev）";
       runtimeError.value = true;
     } else {
       const label =
         backend === "zhipu"
           ? "智谱"
-          : backend === "deepseek"
-            ? "DeepSeek"
-            : backend === "mock" || health.aiProvider === "mock"
-              ? "Mock AI"
-              : "Real AI";
+          : backend === "siliconflow"
+            ? "硅基流动"
+            : backend === "deepseek"
+              ? "DeepSeek"
+              : backend === "mock" || health.aiProvider === "mock"
+                ? "Mock AI"
+                : "Real AI";
       runtimeHint.value = model
         ? `${label} · ${model} · ${location.port || "80"}`
         : `${label} · ${location.port || "80"}`;

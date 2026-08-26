@@ -44,12 +44,32 @@ describe("ai backends", () => {
     expect(provider.name).toBe("zhipu");
   });
 
-  it("requires zhipu key", () => {
+  it("includes siliconflow models", () => {
+    const sf = getBackendDefinition("siliconflow");
+    expect(sf?.defaultModel).toBe("Qwen/Qwen2.5-7B-Instruct");
+    expect(sf?.models).toHaveLength(1);
+    expect(sf?.models[0]?.id).toBe("Qwen/Qwen2.5-7B-Instruct");
+    expect(isAiBackendId("siliconflow")).toBe(true);
+  });
+
+  it("creates siliconflow real provider", () => {
+    const provider = createAIProvider(
+      baseConfig({
+        aiProvider: "real",
+        siliconflowApiKey: "sf-test",
+      }),
+      undefined,
+      { backend: "siliconflow", model: "Qwen/Qwen2.5-7B-Instruct" }
+    );
+    expect(provider.name).toBe("siliconflow");
+  });
+
+  it("requires siliconflow key", () => {
     expect(() =>
       createAIProvider(baseConfig({ aiProvider: "real" }), undefined, {
-        backend: "zhipu",
-        model: "glm-4.7-flash",
+        backend: "siliconflow",
+        model: "Qwen/Qwen2.5-7B-Instruct",
       })
-    ).toThrow(/ZHIPU_API_KEY/);
+    ).toThrow(/SILICONFLOW_API_KEY/);
   });
 });

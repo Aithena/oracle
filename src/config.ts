@@ -18,6 +18,11 @@ export interface AppConfig {
   zhipuModel?: string;
   /** e.g. https://open.bigmodel.cn/api/paas/v4 */
   zhipuBaseUrl?: string;
+  /** 硅基流动 API key. */
+  siliconflowApiKey?: string;
+  siliconflowModel?: string;
+  /** e.g. https://api.siliconflow.cn/v1 */
+  siliconflowBaseUrl?: string;
   /** Auto-collect cadence; keep in sync with wrangler.toml crons. */
   collectorIntervalMinutes: number;
 }
@@ -36,6 +41,9 @@ export interface EnvBindings {
   ZHIPU_API_KEY?: string;
   ZHIPU_MODEL?: string;
   ZHIPU_BASE_URL?: string;
+  SILICONFLOW_API_KEY?: string;
+  SILICONFLOW_MODEL?: string;
+  SILICONFLOW_BASE_URL?: string;
   COLLECTOR_INTERVAL_MINUTES?: string;
 }
 
@@ -73,6 +81,9 @@ export function loadConfig(env: EnvBindings): AppConfig {
     zhipuApiKey: env.ZHIPU_API_KEY,
     zhipuModel: env.ZHIPU_MODEL,
     zhipuBaseUrl: env.ZHIPU_BASE_URL,
+    siliconflowApiKey: env.SILICONFLOW_API_KEY,
+    siliconflowModel: env.SILICONFLOW_MODEL,
+    siliconflowBaseUrl: env.SILICONFLOW_BASE_URL,
     collectorIntervalMinutes: parsePositiveInt(
       env.COLLECTOR_INTERVAL_MINUTES,
       15

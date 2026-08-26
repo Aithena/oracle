@@ -203,6 +203,7 @@ onMounted(async () => {
       v-model="drawerOpen"
       :title="selected ? formatTime(selected.startedAt) : '原始会话'"
       size="42rem"
+      append-to-body
       destroy-on-close
     >
       <template v-if="selected">

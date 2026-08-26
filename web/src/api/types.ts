@@ -66,6 +66,7 @@ export interface HealthResponse {
   aiModel?: string;
   aiApiKeyConfigured: boolean;
   zhipuApiKeyConfigured?: boolean;
+  siliconflowApiKeyConfigured?: boolean;
   activeBackendConfigured?: boolean;
   articleCount: number;
   aiPending: number;

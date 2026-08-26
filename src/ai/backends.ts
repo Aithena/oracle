@@ -1,4 +1,4 @@
-export type AiBackendId = "mock" | "deepseek" | "zhipu";
+export type AiBackendId = "mock" | "deepseek" | "zhipu" | "siliconflow";
 
 export interface AiModelOption {
   id: string;
@@ -37,6 +37,15 @@ export const AI_BACKENDS: AiBackendDefinition[] = [
     defaultModel: "glm-4.7-flash",
     models: [{ id: "glm-4.7-flash", label: "GLM-4.7-Flash" }],
     defaultBaseUrl: "https://open.bigmodel.cn/api/paas/v4",
+  },
+  {
+    id: "siliconflow",
+    label: "硅基流动",
+    defaultModel: "Qwen/Qwen2.5-7B-Instruct",
+    models: [
+      { id: "Qwen/Qwen2.5-7B-Instruct", label: "Qwen2.5-7B-Instruct" },
+    ],
+    defaultBaseUrl: "https://api.siliconflow.cn/v1",
   },
 ];
 

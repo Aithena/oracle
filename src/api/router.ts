@@ -132,6 +132,9 @@ export async function handleApiRequest(
       zhipuApiKeyConfigured: Boolean(
         config.zhipuApiKey && config.zhipuApiKey.trim()
       ),
+      siliconflowApiKeyConfigured: Boolean(
+        config.siliconflowApiKey && config.siliconflowApiKey.trim()
+      ),
       activeBackendConfigured: active?.configured ?? false,
       articleCount,
       aiPending,

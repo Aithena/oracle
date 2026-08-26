@@ -9,3 +9,8 @@ AI_BASE_URL=https://api.deepseek.com/v1
 ZHIPU_API_KEY=your-zhipu-api-key
 ZHIPU_MODEL=glm-4.7-flash
 ZHIPU_BASE_URL=https://open.bigmodel.cn/api/paas/v4
+
+# 硅基流动
+SILICONFLOW_API_KEY=sk-your-siliconflow-key
+SILICONFLOW_MODEL=Qwen/Qwen2.5-7B-Instruct
+SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1

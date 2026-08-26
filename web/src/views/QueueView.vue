@@ -65,9 +65,26 @@ const aiHint = computed(() => {
     if (aiBackend.value === "zhipu") {
       return "未配置 ZHIPU_API_KEY（写入 .dev.vars 后重启）";
     }
+    if (aiBackend.value === "siliconflow") {
+      return "未配置 SILICONFLOW_API_KEY（写入 .dev.vars 后重启）";
+    }
     return "未配置 AI_API_KEY（写入 .dev.vars 后重启）";
   }
   return "";
+});
+
+/** Auto-digest interval depends on the selected backend / model. */
+const autoIntervalMs = computed(() => {
+  if (aiBackend.value === "mock") return 1_000;
+  if (aiBackend.value === "zhipu") return 60_000;
+  if (aiBackend.value === "siliconflow") return 60_000;
+  if (aiBackend.value === "deepseek") return 15_000;
+  return 15_000;
+});
+
+const autoIntervalLabel = computed(() => {
+  const seconds = Math.round(autoIntervalMs.value / 1000);
+  return `自动消化（每 ${seconds} 秒）`;
 });
 
 const statusOptions = [
@@ -331,7 +348,7 @@ function setupAuto(): void {
     void processQueueBatch()
       .then(() => load())
       .catch(() => undefined);
-  }, 8000);
+  }, autoIntervalMs.value);
 }
 
 function onAutoChange(value: string | number | boolean): void {
@@ -348,6 +365,10 @@ watch(
     void load();
   }
 );
+
+watch([aiBackend, aiModel, autoIntervalMs], () => {
+  if (autoOn.value) setupAuto();
+});
 
 onMounted(() => {
   readQuery();
@@ -428,7 +449,7 @@ onUnmounted(() => {
       <el-select
         :model-value="aiModel"
         :disabled="aiSaving || aiModelOptions.length <= 1"
-        style="width: 11rem"
+        style="width: 16rem"
         placeholder="模型"
         @change="onAiModelChange"
       >
@@ -441,7 +462,7 @@ onUnmounted(() => {
       </el-select>
       <label class="auto-toggle">
         <el-switch v-model="autoOn" @change="onAutoChange" />
-        自动消化（每 8 秒）
+        {{ autoIntervalLabel }}
       </label>
     </div>
     <p v-if="aiHint" class="ai-config-hint">{{ aiHint }}</p>
