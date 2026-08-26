@@ -170,7 +170,7 @@ onMounted(async () => {
         <el-table-column label="Prompt" width="92">
           <template #default="{ row }">{{ formatTokens(row.promptTokens) }}</template>
         </el-table-column>
-        <el-table-column label="Completion" width="110">
+        <el-table-column label="Completion" width="130">
           <template #default="{ row }">{{ formatTokens(row.completionTokens) }}</template>
         </el-table-column>
         <el-table-column label="Total" width="88">
