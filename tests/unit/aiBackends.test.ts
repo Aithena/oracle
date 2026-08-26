@@ -29,7 +29,7 @@ describe("ai backends", () => {
 
   it("falls back to default model when unknown", () => {
     const deepseek = getBackendDefinition("deepseek")!;
-    expect(resolveModelForBackend(deepseek, "nope")).toBe("deepseek-chat");
+    expect(resolveModelForBackend(deepseek, "nope")).toBe("deepseek-v4-flash");
   });
 
   it("creates zhipu real provider", () => {

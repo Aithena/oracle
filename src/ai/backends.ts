@@ -24,10 +24,10 @@ export const AI_BACKENDS: AiBackendDefinition[] = [
   {
     id: "deepseek",
     label: "DeepSeek",
-    defaultModel: "deepseek-chat",
+    defaultModel: "deepseek-v4-flash",
     models: [
-      { id: "deepseek-chat", label: "deepseek-chat" },
-      { id: "deepseek-reasoner", label: "deepseek-reasoner" },
+      { id: "deepseek-v4-flash", label: "deepseek-v4-flash" },
+      { id: "deepseek-v4-pro", label: "deepseek-v4-pro" },
     ],
     defaultBaseUrl: "https://api.deepseek.com/v1",
   },

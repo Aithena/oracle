@@ -59,16 +59,30 @@ const activeBackendConfigured = computed(() => {
   const backend = aiBackends.value.find((b) => b.id === aiBackend.value);
   return backend?.configured ?? false;
 });
-const aiHint = computed(() => {
-  if (aiBackend.value === "mock") return "当前 Mock，不调用真实 API";
-  if (!activeBackendConfigured.value) {
-    if (aiBackend.value === "zhipu") {
-      return "未配置 ZHIPU_API_KEY（写入 .dev.vars 后重启）";
-    }
-    if (aiBackend.value === "siliconflow") {
-      return "未配置 SILICONFLOW_API_KEY（写入 .dev.vars 后重启）";
-    }
-    return "未配置 AI_API_KEY（写入 .dev.vars 后重启）";
+const aiConfigWarning = computed(() => {
+  if (aiBackend.value === "mock") return "";
+  if (activeBackendConfigured.value) return "";
+  if (aiBackend.value === "zhipu") {
+    return "未配置 ZHIPU_API_KEY（写入 .dev.vars 后重启）";
+  }
+  if (aiBackend.value === "siliconflow") {
+    return "未配置 SILICONFLOW_API_KEY（写入 .dev.vars 后重启）";
+  }
+  return "未配置 AI_API_KEY（写入 .dev.vars 后重启）";
+});
+
+const aiModelNotice = computed(() => {
+  if (aiBackend.value === "deepseek") {
+    return "空闲时段价格为高峰时段价格的一半。高峰时段为北京时间周一至周五 9:00 - 12:00、14:00 - 18:00（其余为空闲时段）";
+  }
+  if (aiBackend.value === "zhipu") {
+    return "该模型当前访问量过大，请您稍后再试";
+  }
+  if (aiBackend.value === "siliconflow") {
+    return "垃圾模型，乱七八糟的回复";
+  }
+  if (aiBackend.value === "mock") {
+    return "当前 Mock，不调用真实 API";
   }
   return "";
 });
@@ -465,11 +479,13 @@ onUnmounted(() => {
         {{ autoIntervalLabel }}
       </label>
     </div>
-    <p v-if="aiHint" class="ai-config-hint">{{ aiHint }}</p>
+    <p v-if="aiConfigWarning" class="ai-config-warning">{{ aiConfigWarning }}</p>
+    <p v-if="aiModelNotice" class="ai-model-notice">{{ aiModelNotice }}</p>
 
     <el-alert
       v-if="feedback"
       class="queue-feedback"
+      style="margin-top: 0.3rem; margin-bottom: 0.3rem;"
       :title="feedback"
       :type="feedbackError ? 'error' : 'success'"
       show-icon
@@ -533,9 +549,20 @@ onUnmounted(() => {
   font-size: 0.75rem;
 }
 
-.ai-config-hint {
+.ai-config-warning {
   margin: 0.55rem 0 0;
   color: var(--danger, #b42318);
   font-size: 0.85rem;
+}
+
+.ai-model-notice {
+  margin: 0.55rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(251, 146, 60, 0.12);
+  border: 1px solid rgba(251, 146, 60, 0.28);
+  color: #9a3412;
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 </style>

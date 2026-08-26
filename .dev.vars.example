@@ -2,7 +2,7 @@
 
 # DeepSeek（原有）
 AI_API_KEY=sk-your-deepseek-key
-AI_MODEL=deepseek-chat
+AI_MODEL=deepseek-v4-flash
 AI_BASE_URL=https://api.deepseek.com/v1
 
 # 智谱 GLM（省钱 / Flash 免费档）
