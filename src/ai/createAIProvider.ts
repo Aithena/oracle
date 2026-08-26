@@ -180,6 +180,7 @@ export function createAIProvider(
       apiKey: config.siliconflowApiKey,
       model,
       baseUrl: config.siliconflowBaseUrl ?? def.defaultBaseUrl,
+      jsonMode: false,
       logger,
     });
   }

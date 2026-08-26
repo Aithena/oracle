@@ -13,6 +13,8 @@ export interface RealAIProviderOptions {
   name?: string;
   /** OpenAI-compatible chat completions endpoint. */
   baseUrl?: string;
+  /** When false, omit response_format json_object (better for some small models). */
+  jsonMode?: boolean;
   fetchImpl?: typeof fetch;
   logger?: Logger;
 }
@@ -57,6 +59,7 @@ export class RealAIProvider implements AIProvider {
   private readonly apiKey: string;
   private readonly model: string;
   private readonly baseUrl: string;
+  private readonly jsonMode: boolean;
   private readonly fetchImpl: typeof fetch;
   private readonly logger?: Logger;
 
@@ -68,6 +71,7 @@ export class RealAIProvider implements AIProvider {
       /\/$/,
       ""
     );
+    this.jsonMode = options.jsonMode ?? true;
     // Workers: bare `fetch` loses `this` → Illegal invocation; bind/wrap it.
     this.fetchImpl =
       options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
@@ -90,7 +94,9 @@ export class RealAIProvider implements AIProvider {
             body: JSON.stringify({
               model: this.model,
               temperature: 0.2,
-              response_format: { type: "json_object" },
+              ...(this.jsonMode
+                ? { response_format: { type: "json_object" } }
+                : {}),
               messages,
             }),
           });

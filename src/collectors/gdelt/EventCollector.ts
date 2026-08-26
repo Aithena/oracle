@@ -23,6 +23,10 @@ export function mapEventRowToRaw(row: string[]): RawDocument | null {
     ? `${actors} (CAMEO ${eventCode || "n/a"})`
     : `GDELT Event ${sourceId}`;
 
+  const contentParts: string[] = [];
+  if (actors) contentParts.push(`Actors: ${actors}`);
+  if (eventCode) contentParts.push(`Event: CAMEO:${eventCode}`);
+
   // SQLDATE is YYYYMMDD — expand to sortable timestamp mid-day UTC.
   const publishedAt =
     sqlDate && /^\d{8}$/.test(sqlDate)
@@ -42,9 +46,7 @@ export function mapEventRowToRaw(row: string[]): RawDocument | null {
       eventCode,
       goldstein,
       avgTone,
-      content: [actors, eventCode ? `CAMEO:${eventCode}` : ""]
-        .filter(Boolean)
-        .join(" | "),
+      content: contentParts.join(" | "),
     },
   };
 }

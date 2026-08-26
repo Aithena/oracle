@@ -25,6 +25,11 @@ export function mapGkgRowToRaw(row: string[]): RawDocument | null {
     titleBits.join(" — ") ||
     `GDELT GKG ${sourceId}`;
 
+  const contentParts: string[] = [];
+  if (themes) contentParts.push(`Themes: ${themes}`);
+  if (persons) contentParts.push(`Persons: ${persons}`);
+  if (orgs) contentParts.push(`Organizations: ${orgs}`);
+
   return {
     source: "gdelt_gkg",
     sourceId,
@@ -38,7 +43,7 @@ export function mapGkgRowToRaw(row: string[]): RawDocument | null {
       persons,
       organizations: orgs,
       tone,
-      content: [themes, persons, orgs].filter(Boolean).join(" | "),
+      content: contentParts.join(" | "),
     },
   };
 }

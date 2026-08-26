@@ -83,12 +83,13 @@ class MemoryDatabase implements Database {
         published_at: params[5],
         collected_at: params[6],
         language: params[7],
-        content_hash: params[8],
-        ai_status: params[9],
-        ai_priority: params[10],
-        ai_queued_at: params[11],
-        created_at: params[12],
-        updated_at: params[13],
+        content: params[8],
+        content_hash: params[9],
+        ai_status: params[10],
+        ai_priority: params[11],
+        ai_queued_at: params[12],
+        created_at: params[13],
+        updated_at: params[14],
       });
       return { changes: 1 };
     }
@@ -196,6 +197,7 @@ describe("runCollector mock mode", () => {
     expect(stats.aiPending).toBeGreaterThan(0);
     expect(db.articles.some((a) => a.ai_status === "skipped")).toBe(true);
     expect(db.articles.some((a) => a.ai_status === "pending")).toBe(true);
+    expect(db.articles.some((a) => a.content?.includes("Themes:"))).toBe(true);
     expect(db.collectorRuns).toHaveLength(1);
     expect(db.collectorRuns[0]?.status).toBe("ok");
     expect(await countArticles(db)).toBe(stats.saved);

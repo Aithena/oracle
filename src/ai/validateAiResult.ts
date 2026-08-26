@@ -41,6 +41,62 @@ function asStringArray(
   return value.map((item, i) => asNonEmptyString(item, `${field}[${i}]`));
 }
 
+function normalizeImportance(value: unknown): number {
+  if (typeof value === "string") {
+    const parsed = Number.parseFloat(value);
+    if (!Number.isNaN(parsed)) value = parsed;
+  }
+  if (typeof value !== "number" || Number.isNaN(value)) return 0.5;
+  if (value > 1 && value <= 10) return value / 10;
+  if (value > 10) return 1;
+  if (value < 0) return 0;
+  return value;
+}
+
+function flattenEntities(value: unknown): unknown[] {
+  if (!Array.isArray(value)) return [];
+  const out: unknown[] = [];
+  const walk = (items: unknown[]): void => {
+    for (const item of items) {
+      if (Array.isArray(item)) walk(item);
+      else if (isObject(item)) out.push(item);
+    }
+  };
+  walk(value);
+  return out;
+}
+
+/** Fix common small-model typos before strict validation. */
+export function coerceAiResultObject(
+  raw: Record<string, unknown>
+): Record<string, unknown> {
+  const coerced: Record<string, unknown> = { ...raw };
+
+  if (coerced.title_zh == null) {
+    const alt = coerced.title_z ?? coerced.titleZh;
+    if (typeof alt === "string" && alt.trim()) coerced.title_zh = alt;
+  }
+
+  if (typeof coerced.category !== "string" || !coerced.category.trim()) {
+    const alt = coerced.category_z ?? coerced.categoryZ;
+    if (typeof alt === "string") {
+      const cleaned = alt.replace(/[^a-z_]/gi, "").toLowerCase();
+      if (cleaned) coerced.category = cleaned;
+    }
+  }
+
+  coerced.importance = normalizeImportance(coerced.importance);
+  coerced.entities = flattenEntities(coerced.entities);
+
+  return coerced;
+}
+
+function resolveCategory(value: unknown): Category {
+  const raw = asNonEmptyString(value, "category").toLowerCase();
+  if (CATEGORIES.includes(raw as Category)) return raw as Category;
+  return "other";
+}
+
 /**
  * Parse + validate AI JSON. Rejects Markdown wrappers and out-of-range fields.
  */
@@ -63,16 +119,19 @@ export function parseAndValidateAiResult(raw: unknown): AIResult {
     throw new AiValidationError("AI output must be a JSON object");
   }
 
-  const title_zh = asNonEmptyString(value.title_zh, "title_zh");
-  const summary = asNonEmptyString(value.summary, "summary");
-  const key_points = asStringArray(value.key_points, "key_points", 3, 5);
-  const keywords = asStringArray(value.keywords, "keywords", 5, 10);
+  const normalized = coerceAiResultObject(value);
 
-  if (!Array.isArray(value.entities) || value.entities.length < 1) {
+  const title_zh = asNonEmptyString(normalized.title_zh, "title_zh");
+  const summary = asNonEmptyString(normalized.summary, "summary");
+  const key_points = asStringArray(normalized.key_points, "key_points", 3, 5);
+  const keywords = asStringArray(normalized.keywords, "keywords", 5, 10);
+
+  const entityList = flattenEntities(normalized.entities);
+  if (entityList.length < 1) {
     throw new AiValidationError("entities must be a non-empty array");
   }
 
-  const entities = value.entities.map((entity, i) => {
+  const entities = entityList.map((entity, i) => {
     if (!isObject(entity)) {
       throw new AiValidationError(`entities[${i}] must be an object`);
     }
@@ -86,15 +145,13 @@ export function parseAndValidateAiResult(raw: unknown): AIResult {
     return { name, type: typeRaw as EntityType };
   });
 
-  const category = asNonEmptyString(value.category, "category");
-  if (!CATEGORIES.includes(category as Category)) {
-    throw new AiValidationError(`category is invalid: ${category}`);
-  }
+  const category = resolveCategory(normalized.category);
 
-  if (typeof value.importance !== "number" || Number.isNaN(value.importance)) {
+  const importance = normalized.importance;
+  if (typeof importance !== "number" || Number.isNaN(importance)) {
     throw new AiValidationError("importance must be a number");
   }
-  if (value.importance < 0 || value.importance > 1) {
+  if (importance < 0 || importance > 1) {
     throw new AiValidationError("importance must be between 0.0 and 1.0");
   }
 
@@ -104,7 +161,7 @@ export function parseAndValidateAiResult(raw: unknown): AIResult {
     key_points,
     keywords,
     entities,
-    category: category as Category,
-    importance: value.importance,
+    category,
+    importance,
   };
 }

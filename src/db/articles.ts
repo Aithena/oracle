@@ -384,12 +384,12 @@ export async function insertArticle(
   const result = await db.execute(
     `INSERT OR IGNORE INTO articles (
       id, source, source_document_id, title, url,
-      published_at, collected_at, language,
+      published_at, collected_at, language, content,
       summary, key_points, keywords, entities,
       category, importance, content_hash, ai_status,
       ai_priority, ai_attempts, ai_max_attempts, ai_last_error, ai_queued_at,
       created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, 0, 3, NULL, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, 0, 3, NULL, ?, ?, ?)`,
     id,
     doc.source,
     doc.sourceDocumentId,
@@ -398,6 +398,7 @@ export async function insertArticle(
     doc.publishedAt,
     doc.collectedAt,
     doc.language,
+    doc.content ?? null,
     doc.contentHash,
     aiStatus,
     extras.aiPriority ?? 0,

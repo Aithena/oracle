@@ -1,5 +1,6 @@
 import type { ArticleRow } from "../db/types";
 import type { AIDocumentInput } from "../ai/types";
+import { buildRadarContentFallback } from "./radarContent";
 
 export function articleToAiInput(article: ArticleRow): AIDocumentInput {
   return {
@@ -9,6 +10,6 @@ export function articleToAiInput(article: ArticleRow): AIDocumentInput {
     url: article.url,
     publishedAt: article.published_at,
     language: article.language ?? "und",
-    content: undefined,
+    content: buildRadarContentFallback(article),
   };
 }

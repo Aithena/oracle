@@ -23,6 +23,7 @@ export interface ArticleRow {
   entities: string | null;
   category: string | null;
   importance: number | null;
+  content: string | null;
   content_hash: string;
   ai_status: ArticleAiStatus;
   ai_priority: number;

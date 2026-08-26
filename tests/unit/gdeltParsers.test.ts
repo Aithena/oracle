@@ -37,6 +37,9 @@ describe("GKG / Event mappers", () => {
     expect(raw?.source).toBe("gdelt_gkg");
     expect(raw?.url).toBe("https://example.com/a");
     expect(raw?.title).toContain("Example");
+    expect((raw?.rawPayload as { content?: string }).content).toBe(
+      "Themes: TECHNOLOGY"
+    );
   });
 
   it("maps event row", () => {
@@ -51,5 +54,8 @@ describe("GKG / Event mappers", () => {
     expect(raw?.source).toBe("gdelt_events");
     expect(raw?.title).toContain("USA");
     expect(raw?.url).toBe("https://example.com/e");
+    expect((raw?.rawPayload as { content?: string }).content).toBe(
+      "Actors: USA / CHN | Event: CAMEO:193"
+    );
   });
 });

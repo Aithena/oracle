@@ -29,19 +29,30 @@ describe("parseAndValidateAiResult", () => {
     expect(result.summary).toBe("测试摘要。");
   });
 
-  it("rejects invalid category", () => {
-    expect(() =>
-      parseAndValidateAiResult({ ...valid, category: "xxx" })
-    ).toThrow(AiValidationError);
+  it("falls back invalid category to other", () => {
+    const result = parseAndValidateAiResult({ ...valid, category: "xxx" });
+    expect(result.category).toBe("other");
   });
 
-  it("rejects importance out of range", () => {
-    expect(() =>
-      parseAndValidateAiResult({ ...valid, importance: -0.1 })
-    ).toThrow(AiValidationError);
-    expect(() =>
-      parseAndValidateAiResult({ ...valid, importance: 1.2 })
-    ).toThrow(AiValidationError);
+  it("coerces importance scale for small models", () => {
+    const result = parseAndValidateAiResult({ ...valid, importance: 2 });
+    expect(result.importance).toBe(0.2);
+  });
+
+  it("coerces common small-model typos", () => {
+    const result = parseAndValidateAiResult({
+      title_z: "教授辞职相关报道",
+      summary: "测试摘要。",
+      key_points: ["重点一", "重点二", "重点三"],
+      keywords: ["辞职", "教授", "英国", "大学", "调查"],
+      entities: [[{ name: "贾森", type: "PERSON" }]],
+      category: "not-a-real-category",
+      importance: 2,
+    });
+    expect(result.title_zh).toBe("教授辞职相关报道");
+    expect(result.category).toBe("other");
+    expect(result.importance).toBe(0.2);
+    expect(result.entities[0]?.name).toBe("贾森");
   });
 
   it("rejects too few key_points", () => {

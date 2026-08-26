@@ -33,7 +33,7 @@ const FIXTURES: Record<GdeltFixtureName, RawDocument[]> = {
       rawPayload: {
         sourceName: "Example News",
         themes: "TECHNOLOGY;ECONOMY",
-        content: "technology economy semiconductor investment",
+        content: "Themes: TECHNOLOGY;ECONOMY",
       },
     },
     {
@@ -46,7 +46,7 @@ const FIXTURES: Record<GdeltFixtureName, RawDocument[]> = {
       rawPayload: {
         sourceName: "Finance Wire",
         themes: "ECONOMY;FINANCE",
-        content: "finance economy monetary policy",
+        content: "Themes: ECONOMY;FINANCE",
       },
     },
     {
@@ -59,7 +59,7 @@ const FIXTURES: Record<GdeltFixtureName, RawDocument[]> = {
       rawPayload: {
         sourceName: "Tabloid",
         themes: "ENTERTAINMENT",
-        content: "entertainment celebrity movie gossip",
+        content: "Themes: ENTERTAINMENT",
       },
     },
     {
@@ -74,7 +74,7 @@ const FIXTURES: Record<GdeltFixtureName, RawDocument[]> = {
         actor2: "CHN",
         eventCode: "193",
         goldstein: "-10.0",
-        content: "USA / CHN | CAMEO:193 geopolitics military",
+        content: "Actors: USA / CHN | Event: CAMEO:193",
       },
     },
   ],
@@ -125,7 +125,7 @@ const FIXTURES: Record<GdeltFixtureName, RawDocument[]> = {
     language: "en",
     rawPayload: {
       themes: "TECHNOLOGY",
-      content: `technology update ${i + 1}`,
+      content: `Themes: TECHNOLOGY`,
     },
   })),
 };
