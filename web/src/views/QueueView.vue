@@ -556,7 +556,7 @@ onUnmounted(() => {
 }
 
 .ai-model-notice {
-  margin: 0.55rem 0 0;
+  margin: 0.55rem 0 0.3rem;
   padding: 0.55rem 0.75rem;
   border-radius: 8px;
   background: rgba(251, 146, 60, 0.12);
