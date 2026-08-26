@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import {
+  canListen,
   findOpenPort,
   resolvePreferredPort,
 } from "./findOpenPort";
@@ -52,15 +53,32 @@ function startLocalCollectorScheduler(origin: string): void {
   tick();
 }
 
+async function resolveDevPort(startPort: number): Promise<number> {
+  const strictPort = process.env.STRICT_PORT === "1";
+  if (!strictPort) {
+    const port = await findOpenPort(startPort);
+    if (port !== startPort) {
+      console.log(`[oracle] port ${startPort} is busy, using ${port} instead`);
+    }
+    return port;
+  }
+
+  const origin = `http://127.0.0.1:${startPort}`;
+  if (!(await canListen(startPort))) {
+    if (await waitForHealth(origin, 2_000)) {
+      console.log(`[oracle] already running on ${origin}`);
+      process.exit(0);
+    }
+    console.error(`[oracle] port ${startPort} is in use by another process`);
+    process.exit(1);
+  }
+  return startPort;
+}
+
 async function main(): Promise<void> {
   const startPort = resolvePreferredPort(process.env.PORT);
-  const port = await findOpenPort(startPort);
-
-  if (port !== startPort) {
-    console.log(`[oracle] port ${startPort} is busy, using ${port} instead`);
-  } else {
-    console.log(`[oracle] starting on http://127.0.0.1:${port}`);
-  }
+  const port = await resolveDevPort(startPort);
+  console.log(`[oracle] starting on http://127.0.0.1:${port}`);
 
   const origin = `http://127.0.0.1:${port}`;
   const child = spawn(

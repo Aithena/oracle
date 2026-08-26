@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm run web:build && tsx scripts/dev.ts",
+    "start:local": "tsx scripts/dev.ts",
     "web:dev": "vite --config web/vite.config.ts",
     "web:build": "vite build --config web/vite.config.ts",
     "web:typecheck": "vue-tsc --noEmit -p web/tsconfig.json",
