@@ -153,11 +153,14 @@ export interface QueueSummary {
   completed: number;
 }
 
+export type QueueSort = "priority" | "score" | "time";
+
 export interface QueueListResponse {
   page: number;
   pageSize: number;
   total: number;
   status: string;
+  sort: QueueSort;
   summary: QueueSummary;
   items: Article[];
 }

@@ -46,31 +46,57 @@ export async function listPendingArticles(
   );
 }
 
+export type QueueSort = "priority" | "score" | "time";
+
+function queueSortOrderSql(sort: QueueSort, status: ArticleAiStatus | "all"): string {
+  const parts: string[] = [];
+  if (status === "all") {
+    parts.push(
+      `CASE ai_status
+         WHEN 'processing' THEN 0
+         WHEN 'pending' THEN 1
+         WHEN 'failed' THEN 2
+         ELSE 3
+       END`
+    );
+  }
+
+  switch (sort) {
+    case "score":
+      parts.push("pre_score DESC NULLS LAST", "collected_at DESC");
+      break;
+    case "time":
+      parts.push("collected_at DESC");
+      break;
+    case "priority":
+    default:
+      parts.push("ai_priority DESC", "collected_at ASC");
+      break;
+  }
+
+  return parts.join(", ");
+}
+
 export async function listQueueArticles(
   db: Database,
   options: {
     status?: ArticleAiStatus | "all";
     limit?: number;
     offset?: number;
+    sort?: QueueSort;
   } = {}
 ): Promise<ArticleRow[]> {
   const limit = options.limit ?? 30;
   const offset = options.offset ?? 0;
   const status = options.status ?? "all";
+  const sort = options.sort ?? "priority";
+  const orderBy = queueSortOrderSql(sort, status);
 
   if (status === "all") {
     return db.query<ArticleRow>(
       `SELECT * FROM articles
        WHERE ai_status IN ('pending', 'processing', 'failed', 'skipped')
-       ORDER BY
-         CASE ai_status
-           WHEN 'processing' THEN 0
-           WHEN 'pending' THEN 1
-           WHEN 'failed' THEN 2
-           ELSE 3
-         END,
-         ai_priority DESC,
-         collected_at ASC
+       ORDER BY ${orderBy}
        LIMIT ? OFFSET ?`,
       limit,
       offset
@@ -80,7 +106,7 @@ export async function listQueueArticles(
   return db.query<ArticleRow>(
     `SELECT * FROM articles
      WHERE ai_status = ?
-     ORDER BY ai_priority DESC, collected_at ASC
+     ORDER BY ${orderBy}
      LIMIT ? OFFSET ?`,
     status,
     limit,

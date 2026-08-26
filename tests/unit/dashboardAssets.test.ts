@@ -23,6 +23,8 @@ describe("dashboard frontend", () => {
     expect(client).toContain("/api/articles");
     expect(client).toContain("excludeSkipped");
     expect(queue).toContain("AI 处理队列");
+    expect(queue).toContain("sortOptions");
+    expect(queue).toContain("优先级");
     expect(queue).toContain("更多操作");
     expect(queue).toContain("重置卡住的处理中任务");
     expect(queue).toContain("清空失败库");
@@ -41,6 +43,7 @@ describe("dashboard frontend", () => {
     expect(aiCalls).toContain("原始会话");
     expect(layout).toContain("collect-strip");
     expect(client).toContain("/api/queue");
+    expect(client).toContain("sort");
     expect(client).toContain("/api/ai-calls");
     expect(client).toContain("/api/collector-runs");
     expect(client).toContain("/api/collector-status");

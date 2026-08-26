@@ -18,7 +18,7 @@ import {
   skipQueueItem,
   updateAiSettings,
 } from "@/api/client";
-import type { AiBackendOption, Article, QueueSummary } from "@/api/types";
+import type { AiBackendOption, Article, QueueSort, QueueSummary } from "@/api/types";
 import { displayTitle, formatTime, priorityLabel, aiStatusLabel } from "@/utils/format";
 
 const QUEUE_AUTO_KEY = "oracle.queue.auto";
@@ -50,6 +50,10 @@ const aiSaving = ref(false);
 let autoTimer: number | undefined;
 
 const status = computed(() => String(route.query.status ?? "all"));
+const sort = computed((): QueueSort => {
+  const raw = String(route.query.sort ?? "priority");
+  return raw === "score" || raw === "time" ? raw : "priority";
+});
 const showPager = computed(() => total.value > PAGE_SIZE);
 const aiModelOptions = computed(() => {
   const backend = aiBackends.value.find((b) => b.id === aiBackend.value);
@@ -109,15 +113,26 @@ const statusOptions = [
   { value: "skipped", label: "已跳过" },
 ];
 
+const sortOptions: Array<{ value: QueueSort; label: string }> = [
+  { value: "priority", label: "优先级" },
+  { value: "score", label: "评分" },
+  { value: "time", label: "时间" },
+];
+
 function readQuery(): void {
   const raw = Number(route.query.page ?? 1);
   page.value = Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
 }
 
-function buildQuery(nextStatus: string, nextPage: number): Record<string, string> {
+function buildQuery(
+  nextStatus: string,
+  nextPage: number,
+  nextSort: QueueSort = sort.value
+): Record<string, string> {
   const next: Record<string, string> = {};
   if (nextStatus !== "all") next.status = nextStatus;
   if (nextPage > 1) next.page = String(nextPage);
+  if (nextSort !== "priority") next.sort = nextSort;
   return next;
 }
 
@@ -185,6 +200,7 @@ async function load(): Promise<void> {
     const data = await listQueue(status.value, {
       page: page.value,
       pageSize: PAGE_SIZE,
+      sort: sort.value,
     });
     items.value = data.items ?? [];
     total.value = data.total ?? 0;
@@ -205,6 +221,10 @@ async function load(): Promise<void> {
 
 function onStatusChange(value: string): void {
   void router.push({ path: "/queue", query: buildQuery(value, 1) });
+}
+
+function onSortChange(value: QueueSort): void {
+  void router.push({ path: "/queue", query: buildQuery(status.value, 1, value) });
 }
 
 function onPageChange(next: number): void {
@@ -424,6 +444,14 @@ onUnmounted(() => {
       <el-select :model-value="status" style="width: 8rem" @change="onStatusChange">
         <el-option
           v-for="option in statusOptions"
+          :key="option.value"
+          :label="option.label"
+          :value="option.value"
+        />
+      </el-select>
+      <el-select :model-value="sort" style="width: 8rem" @change="onSortChange">
+        <el-option
+          v-for="option in sortOptions"
           :key="option.value"
           :label="option.label"
           :value="option.value"

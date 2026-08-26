@@ -235,10 +235,17 @@ export async function handleApiRequest(
         ? (statusParam as ArticleAiStatus | "all")
         : "all";
 
+    const sortParam = url.searchParams.get("sort") ?? "priority";
+    const sort =
+      sortParam === "score" || sortParam === "time" || sortParam === "priority"
+        ? sortParam
+        : "priority";
+
     const items = await listQueueArticles(db, {
       status: status === "completed" ? "all" : status,
       limit: pageSize,
       offset: (page - 1) * pageSize,
+      sort,
     });
     const total = await countQueueArticles(
       db,
@@ -256,6 +263,7 @@ export async function handleApiRequest(
       pageSize,
       total,
       status,
+      sort,
       summary,
       items: items.map(toArticleApiView),
     });

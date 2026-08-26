@@ -135,12 +135,15 @@ export async function runCollectors(): Promise<CollectorRunAllResponse> {
 
 export function listQueue(
   status: string,
-  options: { page?: number; pageSize?: number } = {}
+  options: { page?: number; pageSize?: number; sort?: string } = {}
 ): Promise<QueueListResponse> {
   const q = new URLSearchParams();
   q.set("status", status);
   q.set("page", String(options.page ?? 1));
   q.set("pageSize", String(options.pageSize ?? 40));
+  if (options.sort && options.sort !== "priority") {
+    q.set("sort", options.sort);
+  }
   return api(`/api/queue?${q}`);
 }
 
