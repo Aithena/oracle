@@ -34,12 +34,26 @@ function tickClock(): void {
 async function refreshRuntimeHint(): Promise<void> {
   try {
     const health = await getHealth();
-    if (health.aiProvider === "real" && !health.aiApiKeyConfigured) {
+    const backend = health.aiBackend ?? health.aiProvider;
+    const model = health.aiModel;
+    if (backend !== "mock" && health.activeBackendConfigured === false) {
       runtimeHint.value =
-        "未读到 AI_API_KEY（请确认 .dev.vars 并重启当前端口的 npm run dev）";
+        backend === "zhipu"
+          ? "未读到 ZHIPU_API_KEY（请确认 .dev.vars 并重启）"
+          : "未读到 AI_API_KEY（请确认 .dev.vars 并重启当前端口的 npm run dev）";
       runtimeError.value = true;
     } else {
-      runtimeHint.value = `${health.aiProvider === "real" ? "Real AI" : "Mock AI"} · ${location.port || "80"}`;
+      const label =
+        backend === "zhipu"
+          ? "智谱"
+          : backend === "deepseek"
+            ? "DeepSeek"
+            : backend === "mock" || health.aiProvider === "mock"
+              ? "Mock AI"
+              : "Real AI";
+      runtimeHint.value = model
+        ? `${label} · ${model} · ${location.port || "80"}`
+        : `${label} · ${location.port || "80"}`;
       runtimeError.value = false;
     }
   } catch {

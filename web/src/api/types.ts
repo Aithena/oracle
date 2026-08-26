@@ -62,12 +62,30 @@ export interface HealthResponse {
   environment: string;
   gdeltMode: string;
   aiProvider: string;
+  aiBackend?: string;
+  aiModel?: string;
   aiApiKeyConfigured: boolean;
+  zhipuApiKeyConfigured?: boolean;
+  activeBackendConfigured?: boolean;
   articleCount: number;
   aiPending: number;
   aiCompleted: number;
   aiFailed: number;
   time: string;
+}
+
+export interface AiBackendOption {
+  id: string;
+  label: string;
+  configured: boolean;
+  models: Array<{ id: string; label: string }>;
+  defaultModel: string;
+}
+
+export interface AiSettingsResponse {
+  backend: string;
+  model: string;
+  backends: AiBackendOption[];
 }
 
 export interface StatsSnapshot {

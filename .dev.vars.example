@@ -1,6 +1,11 @@
 # Local secrets for wrangler / getPlatformProxy (NEVER commit this file as .dev.vars with real keys)
 
-# DeepSeek example:
+# DeepSeek（原有）
 AI_API_KEY=sk-your-deepseek-key
 AI_MODEL=deepseek-chat
 AI_BASE_URL=https://api.deepseek.com/v1
+
+# 智谱 GLM（省钱 / Flash 免费档）
+ZHIPU_API_KEY=your-zhipu-api-key
+ZHIPU_MODEL=glm-4.7-flash
+ZHIPU_BASE_URL=https://open.bigmodel.cn/api/paas/v4

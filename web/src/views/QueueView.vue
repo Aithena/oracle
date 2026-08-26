@@ -6,6 +6,7 @@ import {
   dismissFailedQueue,
   dismissQueueItem,
   dismissSkippedQueue,
+  getAiSettings,
   listQueue,
   processQueueBatch,
   requeueMissingZh,
@@ -15,8 +16,9 @@ import {
   retrySkippedHigh,
   setQueuePriority,
   skipQueueItem,
+  updateAiSettings,
 } from "@/api/client";
-import type { Article, QueueSummary } from "@/api/types";
+import type { AiBackendOption, Article, QueueSummary } from "@/api/types";
 import { displayTitle, formatTime, priorityLabel, aiStatusLabel } from "@/utils/format";
 
 const QUEUE_AUTO_KEY = "oracle.queue.auto";
@@ -41,10 +43,32 @@ const feedback = ref("");
 const feedbackError = ref(false);
 const autoOn = ref(localStorage.getItem(QUEUE_AUTO_KEY) === "1");
 const busy = ref(false);
+const aiBackends = ref<AiBackendOption[]>([]);
+const aiBackend = ref("mock");
+const aiModel = ref("mock");
+const aiSaving = ref(false);
 let autoTimer: number | undefined;
 
 const status = computed(() => String(route.query.status ?? "all"));
 const showPager = computed(() => total.value > PAGE_SIZE);
+const aiModelOptions = computed(() => {
+  const backend = aiBackends.value.find((b) => b.id === aiBackend.value);
+  return backend?.models ?? [];
+});
+const activeBackendConfigured = computed(() => {
+  const backend = aiBackends.value.find((b) => b.id === aiBackend.value);
+  return backend?.configured ?? false;
+});
+const aiHint = computed(() => {
+  if (aiBackend.value === "mock") return "当前 Mock，不调用真实 API";
+  if (!activeBackendConfigured.value) {
+    if (aiBackend.value === "zhipu") {
+      return "未配置 ZHIPU_API_KEY（写入 .dev.vars 后重启）";
+    }
+    return "未配置 AI_API_KEY（写入 .dev.vars 后重启）";
+  }
+  return "";
+});
 
 const statusOptions = [
   { value: "all", label: "全部" },
@@ -69,6 +93,58 @@ function buildQuery(nextStatus: string, nextPage: number): Record<string, string
 function setFeedback(text: string, isError = false): void {
   feedback.value = text;
   feedbackError.value = isError;
+}
+
+async function loadAiConfig(): Promise<void> {
+  try {
+    const data = await getAiSettings();
+    aiBackends.value = data.backends ?? [];
+    aiBackend.value = data.backend;
+    aiModel.value = data.model;
+  } catch {
+    // keep defaults; process will surface errors
+  }
+}
+
+async function persistAiConfig(nextBackend: string, nextModel: string): Promise<void> {
+  aiSaving.value = true;
+  try {
+    const data = await updateAiSettings({
+      backend: nextBackend,
+      model: nextModel,
+    });
+    aiBackends.value = data.backends ?? [];
+    aiBackend.value = data.backend;
+    aiModel.value = data.model;
+    const label =
+      aiBackends.value.find((b) => b.id === data.backend)?.label ?? data.backend;
+    const modelLabel =
+      aiModelOptions.value.find((m) => m.id === data.model)?.label ?? data.model;
+    setFeedback(`AI 已切换为 ${label} · ${modelLabel}`);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    setFeedback(message, true);
+    ElMessage.error(message);
+    await loadAiConfig();
+  } finally {
+    aiSaving.value = false;
+  }
+}
+
+async function onAiBackendChange(value: string): Promise<void> {
+  const backend = aiBackends.value.find((b) => b.id === value);
+  const nextModel =
+    backend?.models.some((m) => m.id === aiModel.value)
+      ? aiModel.value
+      : backend?.defaultModel ?? "mock";
+  aiBackend.value = value;
+  aiModel.value = nextModel;
+  await persistAiConfig(value, nextModel);
+}
+
+async function onAiModelChange(value: string): Promise<void> {
+  aiModel.value = value;
+  await persistAiConfig(aiBackend.value, value);
 }
 
 async function load(): Promise<void> {
@@ -276,6 +352,7 @@ watch(
 onMounted(() => {
   readQuery();
   void load();
+  void loadAiConfig();
   setupAuto();
 });
 
@@ -334,11 +411,40 @@ onUnmounted(() => {
           </el-dropdown-menu>
         </template>
       </el-dropdown>
+      <el-select
+        :model-value="aiBackend"
+        :disabled="aiSaving"
+        style="width: 10.5rem"
+        placeholder="AI 服务商"
+        @change="onAiBackendChange"
+      >
+        <el-option
+          v-for="backend in aiBackends"
+          :key="backend.id"
+          :label="backend.configured || backend.id === 'mock' ? backend.label : `${backend.label}（未配置）`"
+          :value="backend.id"
+        />
+      </el-select>
+      <el-select
+        :model-value="aiModel"
+        :disabled="aiSaving || aiModelOptions.length <= 1"
+        style="width: 11rem"
+        placeholder="模型"
+        @change="onAiModelChange"
+      >
+        <el-option
+          v-for="model in aiModelOptions"
+          :key="model.id"
+          :label="model.label"
+          :value="model.id"
+        />
+      </el-select>
       <label class="auto-toggle">
         <el-switch v-model="autoOn" @change="onAutoChange" />
         自动消化（每 8 秒）
       </label>
     </div>
+    <p v-if="aiHint" class="ai-config-hint">{{ aiHint }}</p>
 
     <el-alert
       v-if="feedback"
@@ -404,5 +510,11 @@ onUnmounted(() => {
   margin-left: 0.35rem;
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+.ai-config-hint {
+  margin: 0.55rem 0 0;
+  color: var(--danger, #b42318);
+  font-size: 0.85rem;
 }
 </style>

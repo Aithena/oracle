@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { listCollectorRuns, listSources } from "@/api/client";
 import type { CollectorRun, SourceState } from "@/api/types";
+import { useCollectorStatus } from "@/composables/useCollectorStatus";
 import { formatDuration, formatTime } from "@/utils/format";
 
 const RUNS_PAGE_SIZE = 20;
@@ -13,6 +14,7 @@ const runs = ref<CollectorRun[]>([]);
 const runsTotal = ref(0);
 const runsPage = ref(1);
 const runSource = ref("");
+const collector = useCollectorStatus();
 
 const showRunsPager = computed(() => runsTotal.value > RUNS_PAGE_SIZE);
 const sourceOptions = computed(() =>
@@ -81,7 +83,10 @@ onMounted(async () => {
   <el-alert v-else-if="error" type="error" :title="`加载失败：${error}`" show-icon :closable="false" />
   <template v-else>
     <h1 class="hero-line">拉取历史</h1>
-    <p class="lede">查看每次采集拉取的时间、状态与入库结果。</p>
+    <p class="lede">
+      查看每次采集拉取的时间、状态与入库结果。
+      下次自动拉取 {{ collector.nextRunClock.value }}（{{ collector.nextRunLabel.value }}）。
+    </p>
 
     <section class="panel run-history">
       <div class="toolbar">

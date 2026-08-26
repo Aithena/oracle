@@ -1,6 +1,7 @@
 import type {
   AiCallListResponse,
   AiProcessStats,
+  AiSettingsResponse,
   Article,
   ArticleListQuery,
   ArticleListResponse,
@@ -189,4 +190,15 @@ export function dismissFailedQueue(): Promise<{ dismissed: number }> {
 
 export function dismissSkippedQueue(): Promise<{ dismissed: number }> {
   return api("/api/queue/dismiss-skipped", { method: "POST" });
+}
+
+export function getAiSettings(): Promise<AiSettingsResponse> {
+  return api("/api/settings/ai");
+}
+
+export function updateAiSettings(body: {
+  backend: string;
+  model: string;
+}): Promise<AiSettingsResponse> {
+  return api("/api/settings/ai", { method: "PUT", body });
 }

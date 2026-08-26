@@ -9,7 +9,7 @@ import {
 import { insertAiCall } from "../../db/aiCalls";
 import type { AppConfig } from "../../config";
 import type { Logger } from "../../utils/logger";
-import { createAIProvider } from "../../ai/createAIProvider";
+import { createAIProvider, loadAiSelection } from "../../ai/createAIProvider";
 import type { AIProvider } from "../../ai/AIProvider";
 import { articleToAiInput } from "../../ai/articleToAiInput";
 import { AiProviderCallError } from "../../ai/AiProviderCallError";
@@ -120,8 +120,12 @@ export async function runAiProcess(
   };
 
   try {
-    const provider = options.provider ?? createAIProvider(config, log);
-    stats.provider = provider.name;
+    const selection = await loadAiSelection(db, config);
+    const provider =
+      options.provider ?? createAIProvider(config, log, selection);
+    stats.provider = options.provider
+      ? options.provider.name
+      : `${provider.name}:${selection.model}`;
 
     const pending = await listPendingArticles(db, batchSize);
     if (pending.length === 0) {

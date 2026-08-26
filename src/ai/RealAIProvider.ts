@@ -9,6 +9,8 @@ import type { Logger } from "../utils/logger";
 export interface RealAIProviderOptions {
   apiKey: string;
   model: string;
+  /** Shown in AI call logs (e.g. deepseek / zhipu). */
+  name?: string;
   /** OpenAI-compatible chat completions endpoint. */
   baseUrl?: string;
   fetchImpl?: typeof fetch;
@@ -51,7 +53,7 @@ function callMeta(partial: Partial<AICallMeta> & { messages: AICallMeta["message
  * Secrets must come from env / Cloudflare secrets — never hardcode.
  */
 export class RealAIProvider implements AIProvider {
-  readonly name = "real";
+  readonly name: string;
   private readonly apiKey: string;
   private readonly model: string;
   private readonly baseUrl: string;
@@ -59,6 +61,7 @@ export class RealAIProvider implements AIProvider {
   private readonly logger?: Logger;
 
   constructor(options: RealAIProviderOptions) {
+    this.name = options.name ?? "real";
     this.apiKey = options.apiKey;
     this.model = options.model;
     this.baseUrl = (options.baseUrl ?? "https://api.openai.com/v1").replace(

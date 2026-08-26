@@ -40,6 +40,12 @@ import { runAllGdeltCollectors, runCollector } from "../collectors/runCollector"
 import { getCollectorRuntimeStatus } from "../collectors/collectorStatus";
 import { runAiProcess } from "../processors/ai/processAiQueue";
 import type { ArticleAiStatus } from "../db/types";
+import {
+  getAiSettingsView,
+  loadAiSelection,
+  saveAiSelection,
+} from "../ai/createAIProvider";
+import { isAiBackendId } from "../ai/backends";
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data, null, 2), {
@@ -112,18 +118,60 @@ export async function handleApiRequest(
     const aiPending = await countArticlesByAiStatus(db, "pending");
     const aiCompleted = await countArticlesByAiStatus(db, "completed");
     const aiFailed = await countArticlesByAiStatus(db, "failed");
+    const aiSelection = await loadAiSelection(db, config);
+    const aiSettings = await getAiSettingsView(db, config);
+    const active = aiSettings.backends.find((b) => b.id === aiSelection.backend);
     return json({
       status: "ok",
       environment: config.environment,
       gdeltMode: config.gdeltMode,
       aiProvider: config.aiProvider,
+      aiBackend: aiSelection.backend,
+      aiModel: aiSelection.model,
       aiApiKeyConfigured: Boolean(config.aiApiKey && config.aiApiKey.trim()),
+      zhipuApiKeyConfigured: Boolean(
+        config.zhipuApiKey && config.zhipuApiKey.trim()
+      ),
+      activeBackendConfigured: active?.configured ?? false,
       articleCount,
       aiPending,
       aiCompleted,
       aiFailed,
       time: new Date().toISOString(),
     });
+  }
+
+  if (method === "GET" && path === "/api/settings/ai") {
+    return json(await getAiSettingsView(db, config));
+  }
+
+  if (method === "PUT" && path === "/api/settings/ai") {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return badRequest("Invalid JSON body");
+    }
+    if (!body || typeof body !== "object") {
+      return badRequest("Expected object body");
+    }
+    const raw = body as { backend?: unknown; model?: unknown };
+    if (typeof raw.backend !== "string" || !isAiBackendId(raw.backend)) {
+      return badRequest("Invalid backend");
+    }
+    if (typeof raw.model !== "string" || !raw.model.trim()) {
+      return badRequest("Invalid model");
+    }
+    try {
+      const saved = await saveAiSelection(db, {
+        backend: raw.backend,
+        model: raw.model.trim(),
+      });
+      const view = await getAiSettingsView(db, config);
+      return json({ ...view, backend: saved.backend, model: saved.model });
+    } catch (error) {
+      return badRequest(error instanceof Error ? error.message : String(error));
+    }
   }
 
   if (method === "GET" && path === "/api/articles") {

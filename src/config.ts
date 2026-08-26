@@ -8,10 +8,16 @@ export interface AppConfig {
   aiProvider: AiProviderName;
   maxAiConcurrency: number;
   aiBatchSize: number;
+  /** DeepSeek (or legacy primary) API key. */
   aiApiKey?: string;
   aiModel?: string;
   /** OpenAI-compatible base, e.g. https://api.deepseek.com/v1 */
   aiBaseUrl?: string;
+  /** 智谱 BigModel API key. */
+  zhipuApiKey?: string;
+  zhipuModel?: string;
+  /** e.g. https://open.bigmodel.cn/api/paas/v4 */
+  zhipuBaseUrl?: string;
   /** Auto-collect cadence; keep in sync with wrangler.toml crons. */
   collectorIntervalMinutes: number;
 }
@@ -27,6 +33,9 @@ export interface EnvBindings {
   AI_API_KEY?: string;
   AI_MODEL?: string;
   AI_BASE_URL?: string;
+  ZHIPU_API_KEY?: string;
+  ZHIPU_MODEL?: string;
+  ZHIPU_BASE_URL?: string;
   COLLECTOR_INTERVAL_MINUTES?: string;
 }
 
@@ -61,6 +70,9 @@ export function loadConfig(env: EnvBindings): AppConfig {
     aiApiKey: env.AI_API_KEY,
     aiModel: env.AI_MODEL,
     aiBaseUrl: env.AI_BASE_URL,
+    zhipuApiKey: env.ZHIPU_API_KEY,
+    zhipuModel: env.ZHIPU_MODEL,
+    zhipuBaseUrl: env.ZHIPU_BASE_URL,
     collectorIntervalMinutes: parsePositiveInt(
       env.COLLECTOR_INTERVAL_MINUTES,
       15

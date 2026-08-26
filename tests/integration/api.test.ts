@@ -346,7 +346,7 @@ describe("handleApiRequest", () => {
     };
     expect(body.status).toBe("ok");
     expect(body.claimed).toBe(0);
-    expect(body.provider).toBe("mock");
+    expect(body.provider).toMatch(/^mock/);
   });
 
   it("lists ai call history", async () => {
