@@ -19,15 +19,30 @@ const total = ref(0);
 const page = ref(1);
 
 const filters = reactive({
+  aiSummary: "summarized",
   category: "",
   keyword: "",
   importanceMin: "",
   source: "",
 });
 
+const aiSummaryOptions = [
+  { value: "", label: "全部" },
+  { value: "summarized", label: "已摘要" },
+  { value: "unsummarized", label: "未摘要" },
+] as const;
+
 const showPager = computed(() => total.value > PAGE_SIZE);
 
 function readQuery(): void {
+  const rawSummary = route.query.aiSummary;
+  if (rawSummary === "all") {
+    filters.aiSummary = "";
+  } else if (rawSummary === "summarized" || rawSummary === "unsummarized") {
+    filters.aiSummary = rawSummary;
+  } else {
+    filters.aiSummary = "summarized";
+  }
   filters.category = String(route.query.category ?? "");
   filters.keyword = String(route.query.keyword ?? "");
   filters.importanceMin = String(route.query.importanceMin ?? "");
@@ -38,7 +53,13 @@ function readQuery(): void {
 
 function buildQuery(nextPage: number): Record<string, string> {
   const next: Record<string, string> = {};
+  if (filters.aiSummary === "") {
+    next.aiSummary = "all";
+  } else if (filters.aiSummary !== "summarized") {
+    next.aiSummary = filters.aiSummary;
+  }
   for (const [key, value] of Object.entries(filters)) {
+    if (key === "aiSummary") continue;
     const trimmed = value.trim();
     if (trimmed) next[key] = trimmed;
   }
@@ -55,6 +76,10 @@ async function load(): Promise<void> {
       listArticles({
         page: page.value,
         pageSize: PAGE_SIZE,
+        aiSummary:
+          filters.aiSummary === "summarized" || filters.aiSummary === "unsummarized"
+            ? filters.aiSummary
+            : undefined,
         category: filters.category || undefined,
         keyword: filters.keyword || undefined,
         importanceMin: filters.importanceMin || undefined,
@@ -103,6 +128,17 @@ onMounted(() => {
 
   <section class="panel">
     <el-form class="toolbar" :inline="true" @submit.prevent="applyFilters">
+      <el-select
+        v-model="filters.aiSummary"
+        style="width: 8rem"
+      >
+        <el-option
+          v-for="option in aiSummaryOptions"
+          :key="option.value || 'all'"
+          :label="option.label"
+          :value="option.value"
+        />
+      </el-select>
       <el-select
         v-model="filters.category"
         clearable

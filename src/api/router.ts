@@ -4,8 +4,8 @@ import {
   countArticlesByAiStatus,
   countQueueArticles,
   getArticleById,
-  listArticles,
   listQueueArticles,
+  queryArticlePage,
   resetStuckProcessing,
   retryAllFailed,
   retryArticleAi,
@@ -85,6 +85,13 @@ function parseOptionalFloat(value: string | null): number | undefined {
 function parseOptionalFlag(value: string | null): boolean | undefined {
   if (value === null || value === "") return undefined;
   return value === "1" || value.toLowerCase() === "true";
+}
+
+function parseAiSummaryFilter(
+  value: string | null
+): "summarized" | "unsummarized" | undefined {
+  if (value === "summarized" || value === "unsummarized") return value;
+  return undefined;
 }
 
 async function readJsonBody(
@@ -185,6 +192,9 @@ export async function handleApiRequest(
       100
     );
     const offset = (page - 1) * pageSize;
+    const collapseSimilar = parseOptionalFlag(
+      url.searchParams.get("collapseSimilar")
+    );
     const filter = {
       category: url.searchParams.get("category") ?? undefined,
       keyword: url.searchParams.get("keyword") ?? undefined,
@@ -192,14 +202,15 @@ export async function handleApiRequest(
       from: url.searchParams.get("from") ?? undefined,
       to: url.searchParams.get("to") ?? undefined,
       source: url.searchParams.get("source") ?? undefined,
+      aiSummary: parseAiSummaryFilter(url.searchParams.get("aiSummary")),
       excludeSkipped: parseOptionalFlag(url.searchParams.get("excludeSkipped")),
+      collapseSimilar: collapseSimilar ?? true,
     };
-    const items = await listArticles(db, {
+    const { items, total } = await queryArticlePage(db, {
       ...filter,
       limit: pageSize,
       offset,
     });
-    const total = await countArticles(db, filter);
     return json({
       page,
       pageSize,

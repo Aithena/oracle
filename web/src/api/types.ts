@@ -56,6 +56,7 @@ export interface ArticleListQuery {
   keyword?: string;
   importanceMin?: string | number;
   source?: string;
+  aiSummary?: "summarized" | "unsummarized";
   excludeSkipped?: boolean;
 }
 

@@ -31,6 +31,16 @@ class MemoryDatabase implements Database {
         .filter((a) => a.ai_status === "pending")
         .slice(0, limit) as T[];
     }
+    if (sql.includes("FROM articles") && sql.includes("title_zh")) {
+      return this.articles.map((a) => ({
+        title: a.title,
+        title_zh: a.title_zh ?? null,
+        content: a.content ?? null,
+        published_at: a.published_at,
+        keywords: a.keywords ?? null,
+        entities: a.entities ?? null,
+      })) as T[];
+    }
     if (sql.includes("FROM articles") && sql.includes("SELECT title")) {
       return this.articles
         .filter((a) => a.source === params[0])

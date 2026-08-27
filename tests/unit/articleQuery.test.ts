@@ -34,6 +34,16 @@ describe("buildArticleFilterSql", () => {
     ]);
   });
 
+  it("filters summarized vs unsummarized articles", () => {
+    const summarized = buildArticleFilterSql({ aiSummary: "summarized" });
+    expect(summarized.whereSql).toContain("ai_status = ?");
+    expect(summarized.params).toEqual(["completed"]);
+
+    const unsummarized = buildArticleFilterSql({ aiSummary: "unsummarized" });
+    expect(unsummarized.whereSql).toContain("ai_status != ?");
+    expect(unsummarized.params).toEqual(["completed"]);
+  });
+
   it("counts high-value as pre-score ≥ 80, not merely unskipped", () => {
     const parts = buildArticleFilterSql({ excludeSkipped: true });
     expect(parts.whereSql).toContain("pre_score >= ?");

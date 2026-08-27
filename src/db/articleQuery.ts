@@ -1,6 +1,7 @@
 import type { Database } from "./Database";
 import type { ArticleAiStatus, ArticleRow } from "./types";
 import { SCORE_HIGH_MIN } from "../processors/filter/preScore";
+import { COLLAPSE_WINDOW, collapseSimilarArticles } from "../processors/dedup/dedup";
 
 export interface ArticleListFilter {
   category?: string;
@@ -10,8 +11,12 @@ export interface ArticleListFilter {
   to?: string;
   source?: string;
   aiStatus?: ArticleAiStatus;
+  /** Feed filter: articles with AI summary vs without. */
+  aiSummary?: "summarized" | "unsummarized";
   /** Pre-score ≥ 80, or legacy rows that were not skipped/dismissed. */
   excludeSkipped?: boolean;
+  /** Collapse same-event reprints. Default true for list/count helpers that opt in. */
+  collapseSimilar?: boolean;
 }
 
 export interface ArticleQueryOptions extends ArticleListFilter {
@@ -42,6 +47,13 @@ export function buildArticleFilterSql(filter: ArticleListFilter = {}): SqlParts 
   if (filter.aiStatus) {
     clauses.push("ai_status = ?");
     params.push(filter.aiStatus);
+  }
+  if (filter.aiSummary === "summarized") {
+    clauses.push("ai_status = ?");
+    params.push("completed");
+  } else if (filter.aiSummary === "unsummarized") {
+    clauses.push("ai_status != ?");
+    params.push("completed");
   }
   if (filter.excludeSkipped) {
     clauses.push(
@@ -144,7 +156,7 @@ export function toArticleApiView(row: ArticleRow): ArticleApiView {
   };
 }
 
-export async function listArticles(
+async function listArticlesRaw(
   db: Database,
   options: ArticleQueryOptions = {}
 ): Promise<ArticleRow[]> {
@@ -162,7 +174,7 @@ export async function listArticles(
   );
 }
 
-export async function countArticles(
+async function countArticlesRaw(
   db: Database,
   filter: ArticleListFilter = {}
 ): Promise<number> {
@@ -172,4 +184,62 @@ export async function countArticles(
     ...params
   );
   return row?.count ?? 0;
+}
+
+async function loadCollapseWindow(
+  db: Database,
+  filter: ArticleListFilter
+): Promise<ArticleRow[]> {
+  const { whereSql, params } = buildArticleFilterSql(filter);
+  return db.query<ArticleRow>(
+    `SELECT * FROM articles
+     ${whereSql}
+     ORDER BY importance DESC, published_at DESC
+     LIMIT ? OFFSET ?`,
+    ...params,
+    COLLAPSE_WINDOW,
+    0
+  );
+}
+
+export async function queryArticlePage(
+  db: Database,
+  options: ArticleQueryOptions = {}
+): Promise<{ items: ArticleRow[]; total: number }> {
+  const collapse = options.collapseSimilar !== false;
+  if (!collapse) {
+    const items = await listArticlesRaw(db, options);
+    const total = await countArticlesRaw(db, options);
+    return { items, total };
+  }
+  const window = await loadCollapseWindow(db, options);
+  const collapsed = collapseSimilarArticles(window);
+  const offset = options.offset ?? 0;
+  const limit = options.limit ?? 20;
+  return {
+    items: collapsed.slice(offset, offset + limit),
+    total: collapsed.length,
+  };
+}
+
+export async function listArticles(
+  db: Database,
+  options: ArticleQueryOptions = {}
+): Promise<ArticleRow[]> {
+  const { items } = await queryArticlePage(db, {
+    ...options,
+    collapseSimilar: options.collapseSimilar ?? false,
+  });
+  return items;
+}
+
+export async function countArticles(
+  db: Database,
+  filter: ArticleListFilter = {}
+): Promise<number> {
+  if (filter.collapseSimilar === true) {
+    const window = await loadCollapseWindow(db, filter);
+    return collapseSimilarArticles(window).length;
+  }
+  return countArticlesRaw(db, filter);
 }

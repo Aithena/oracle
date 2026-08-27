@@ -49,7 +49,18 @@ const aiModel = ref("mock");
 const aiSaving = ref(false);
 let autoTimer: number | undefined;
 
-const status = computed(() => String(route.query.status ?? "all"));
+const statusOptions = [
+  { value: "pending", label: "待处理" },
+  { value: "processing", label: "处理中" },
+  { value: "failed", label: "失败" },
+  { value: "skipped", label: "已跳过" },
+] as const;
+
+const status = computed(() => {
+  const raw = String(route.query.status ?? "pending");
+  if (raw === "all") return "pending";
+  return statusOptions.some((option) => option.value === raw) ? raw : "pending";
+});
 const sort = computed((): QueueSort => {
   const raw = String(route.query.sort ?? "priority");
   return raw === "score" || raw === "time" ? raw : "priority";
@@ -105,14 +116,6 @@ const autoIntervalLabel = computed(() => {
   return `自动消化（每 ${seconds} 秒）`;
 });
 
-const statusOptions = [
-  { value: "all", label: "全部" },
-  { value: "pending", label: "待处理" },
-  { value: "processing", label: "处理中" },
-  { value: "failed", label: "失败" },
-  { value: "skipped", label: "已跳过" },
-];
-
 const sortOptions: Array<{ value: QueueSort; label: string }> = [
   { value: "priority", label: "优先级" },
   { value: "score", label: "评分" },
@@ -130,7 +133,7 @@ function buildQuery(
   nextSort: QueueSort = sort.value
 ): Record<string, string> {
   const next: Record<string, string> = {};
-  if (nextStatus !== "all") next.status = nextStatus;
+  if (nextStatus !== "pending") next.status = nextStatus;
   if (nextPage > 1) next.page = String(nextPage);
   if (nextSort !== "priority") next.sort = nextSort;
   return next;

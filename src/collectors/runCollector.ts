@@ -16,6 +16,7 @@ import { GdeltAdapter } from "./gdelt/GdeltAdapter";
 import {
   isDuplicateDocument,
   rememberInBatch,
+  type StorySignals,
 } from "../processors/dedup/dedup";
 import {
   filterDocument,
@@ -127,7 +128,7 @@ export async function runCollector(
     const batchSeen = {
       urls: new Set<string>(),
       hashes: new Set<string>(),
-      titles: [] as string[],
+      stories: [] as StorySignals[],
     };
 
     const accepted: Array<{

@@ -75,6 +75,7 @@ export function listArticles(
     q.set("importanceMin", String(query.importanceMin));
   }
   if (query.source) q.set("source", query.source);
+  if (query.aiSummary) q.set("aiSummary", query.aiSummary);
   if (query.excludeSkipped) q.set("excludeSkipped", "1");
   return api(`/api/articles?${q}`);
 }

@@ -23,11 +23,20 @@ class MemoryDatabase implements Database {
       }
       return rows as T[];
     }
-    if (sql.includes("FROM articles") && sql.includes("SELECT title")) {
+    if (sql.includes("FROM articles") && (sql.includes("SELECT title") || sql.includes("title_zh"))) {
+      const from = params[0];
+      const limit = Number(params[1] ?? 150);
       return this.articles
-        .filter((a) => a.source === params[0])
-        .slice(0, Number(params[1] ?? 50))
-        .map((a) => ({ title: a.title })) as T[];
+        .filter((a) => !from || String(a.published_at ?? "") >= String(from))
+        .slice(0, Number.isFinite(limit) ? limit : 150)
+        .map((a) => ({
+          title: a.title,
+          title_zh: a.title_zh ?? null,
+          content: a.content ?? null,
+          published_at: a.published_at,
+          keywords: a.keywords ?? null,
+          entities: a.entities ?? null,
+        })) as T[];
     }
     if (sql.includes("FROM articles") && sql.includes("ORDER BY")) {
       return [...this.articles] as T[];

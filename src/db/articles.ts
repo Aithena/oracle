@@ -8,6 +8,7 @@ export {
   buildArticleFilterSql,
   countArticles,
   listArticles,
+  queryArticlePage,
   toArticleApiView,
   type ArticleApiView,
   type ArticleListFilter,
